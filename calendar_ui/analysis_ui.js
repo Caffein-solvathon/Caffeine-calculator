@@ -58,13 +58,23 @@ function mountAnalysis(ctx){
   const points=[...stamps].filter(t=>t>=start&&t<=stop).sort((a,b)=>a-b).map(t=>({x:t,y:residual(records,t,half)}));
   svgChart("decayGraph",points,{min:start,max:stop,ymax:Math.max(target,...points.map(p=>p.y),1)*1.1,threshold:target,marker:bed,xFmt:fmt,yFmt:y=>n(y,0),xLabel:"한국 시간 (섭취 기록 → 예측)",yLabel:"예상 카페인 잔류량 (mg)",label:"시간에 따른 잔류량과 참고 기준량 그래프"});
  }
- function fillSleep(){
-  const day=getSelected(),r=sleeps.find(x=>x.day===day);
-  $("sleepDay").textContent=day+" 기상 기준";
-  $("bedDay").value=r?.bedDay||shiftDay(day,-1);$("actualBed").value=r?.bed||"23:00";$("actualWake").value=r?.wake||"07:00";
-  $("wakeType").value=r?(r.natural?"natural":"forced"):"";
+ // The sleep date is independent of the caffeine calendar date after initialization.
+ function fillSleep(day=getSelected(),preserveDraft=false){
+  const r=sleeps.find(x=>x.day===day),oldBedDay=$("bedDay").value;
+  const keepBed=preserveDraft&&dayOK(oldBedDay)&&oldBedDay>=shiftDay(day,-1)&&oldBedDay<=day;
+  $("wakeDay").value=day;$("wakeDay").max=kstDay();$("bedDay").max=day;
+  $("sleepDay").textContent=day+" 기상 기준"+(r?" · 저장된 기록":" · 새 기록");
+  $("bedDay").value=r?.bedDay||(keepBed?oldBedDay:shiftDay(day,-1));
+  $("actualBed").value=r?.bed||(preserveDraft&&timeOK($("actualBed").value)?$("actualBed").value:"23:00");
+  $("actualWake").value=r?.wake||(preserveDraft&&timeOK($("actualWake").value)?$("actualWake").value:"07:00");
+  $("wakeType").value=r?(r.natural?"natural":"forced"):(preserveDraft?$("wakeType").value:"");
   $("deleteSleep").hidden=!r;
  }
+ $("wakeDay").addEventListener("change",()=>{
+  const day=$("wakeDay").value;
+  if(!dayOK(day)||day>kstDay()){$("sleepDay").textContent="올바른 기상 날짜를 선택하세요."; $("deleteSleep").hidden=true;notice("sleepStatus","기상 날짜는 오늘 또는 과거로 선택하세요.",true);resize();return}
+  fillSleep(day,true);notice("sleepStatus","");resize();
+ });
  let lastSelected=null;
  function updateSleep(){
   const data=week(),goal=profile?sleepGoal(profile.age):null,mean=fn=>data.length?sum(data,fn)/data.length:null,display=(v,unit)=>v===null?"—":n(v,2)+unit;
@@ -77,12 +87,12 @@ function mountAnalysis(ctx){
   svgChart("kmGraph",data.length?points.map(p=>({x:p.hours,y:p.survival,censored:p.censored})):[],{min:0,max:Math.max(8,...points.map(p=>p.hours)),ymax:1,step:true,xFmt:x=>n(x,1)+"h",yFmt:y=>n(y*100,0)+"%",xLabel:"취침~기상 시간 (h)",yLabel:"아직 자연 기상하지 않을 추정 확률",label:"Kaplan-Meier 자연 기상까지의 수면 지속 확률"});
   const tbody=$("kmRows");tbody.replaceChildren();for(const p of points.slice(1)){const tr=el("tr");for(const v of [n(p.hours,2),p.risk,p.events,p.censored,n(p.survival*100,1)+"%"])tr.append(el("td",v))}
  }
- function update(){if(lastSelected!==getSelected()){lastSelected=getSelected();fillSleep()}updateCaffeine();updateSleep();resize()}
+ function update(){if(lastSelected!==getSelected()){lastSelected=getSelected();fillSleep(lastSelected)}$("wakeDay").max=kstDay();updateCaffeine();updateSleep();resize()}
  if(profile){$("weight").value=profile.weight;$("age").value=profile.age;$("planBed").value=profile.bed;$("planWake").value=profile.wake}
  if(!storageOK)notice("profileStatus","브라우저 저장소를 사용할 수 없습니다.",true);
  $("profileForm").onsubmit=e=>{e.preventDefault();const p={weight:Number($("weight").value),age:$("age").value,bed:$("planBed").value,wake:$("planWake").value};if(!validProfile(p)){notice("profileStatus","몸무게, 연령대, 서로 다른 취침·기상 시각을 입력하세요.",true);return}profile=p;const ok=save();notice("profileStatus",ok?"개인 설정 저장 완료":"현재 화면에만 저장됨",!ok);update()};
- $("sleepForm").onsubmit=e=>{e.preventDefault();const r={day:getSelected(),bedDay:$("bedDay").value,bed:$("actualBed").value,wake:$("actualWake").value,natural:$("wakeType").value==="natural"};if(!["natural","forced"].includes($("wakeType").value)||!validSleep(r)){notice("sleepStatus","기상 시각은 현재 이전이어야 하고, 취침부터 기상까지 24시간 이하, 취침~기상 시간은 0보다 커야 합니다. 모든 항목을 확인하세요.",true);return}sleeps=sleeps.filter(x=>x.day!==r.day);sleeps.push(r);const ok=save();notice("sleepStatus",ok?"수면 기록 저장 완료":"현재 화면에만 저장됨",!ok);fillSleep();update()};
- $("deleteSleep").onclick=()=>{sleeps=sleeps.filter(x=>x.day!==getSelected());const ok=save();notice("sleepStatus",ok?"삭제 완료":"저장 실패",!ok);fillSleep();update()};
+ $("sleepForm").onsubmit=e=>{e.preventDefault();const r={day:$("wakeDay").value,bedDay:$("bedDay").value,bed:$("actualBed").value,wake:$("actualWake").value,natural:$("wakeType").value==="natural"};if(!["natural","forced"].includes($("wakeType").value)||!validSleep(r)){notice("sleepStatus","기상 시각은 현재 이전이어야 하고, 취침부터 기상까지 24시간 이하, 취침~기상 시간은 0보다 커야 합니다. 모든 항목을 확인하세요.",true);return}sleeps=sleeps.filter(x=>x.day!==r.day);sleeps.push(r);const ok=save();notice("sleepStatus",ok?r.day+" 기상 기록 저장 완료"+(r.day<shiftDay(kstDay(),-6)?" (최근 7일 분석 범위 밖)":""):"현재 화면에만 저장됨",!ok);fillSleep(r.day);update()};
+ $("deleteSleep").onclick=()=>{const day=$("wakeDay").value;if(!dayOK(day)||!sleeps.some(x=>x.day===day))return;sleeps=sleeps.filter(x=>x.day!==day);const ok=save();notice("sleepStatus",ok?day+" 기상 기록 삭제 완료":"저장 실패",!ok);fillSleep(day);update()};
  function download(name,rows){const url=URL.createObjectURL(new Blob([csv(rows)],{type:"text/csv;charset=utf-8"}));const a=el("a");a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),3000)}
  $("exportCaffeine").onclick=()=>download("caffeine_records.csv",[["날짜","시각(KST)","음료","수량","1개당 mg","총 mg"],...getRecords().map(r=>[r.day,r.time,r.drink,r.qty,r.mg,r.qty*r.mg])]);
  $("exportSleep").onclick=()=>download("sleep_7days.csv",[["기상 날짜","취침 날짜","취침 시각","기상 시각","취침~기상 시간 h","자연기상 사건(1=자연,0=강제)","취침~기상 시간의 권장 하한 대비 부족 h"],...week().map(r=>[r.day,r.bedDay,r.bed,r.wake,hours(r),r.natural?1:0,profile?Math.max(0,sleepGoal(profile.age)-hours(r)):""])]);
