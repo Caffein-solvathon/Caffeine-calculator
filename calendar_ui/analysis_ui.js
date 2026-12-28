@@ -38,6 +38,32 @@ function mountAnalysis(ctx){
   if(opts.step)for(const p of points.filter(p=>p.censored)){const x=X(p.x),y=Y(p.y);add("path",{d:`M${x-4} ${y}h8 M${x} ${y-4}v8`,stroke:"#b7791f","stroke-width":2})}
   host.append(svg);
  }
+ function renderCalculation({now,records,median,goal,wake,goalBed,vd,target,scenarios,base}){
+  $("calcAsOf").textContent=fmt(now)+" 기준 · 저장된 실제 섭취 기록 "+records.length+"건 · 한국 시간";
+  const lower=sleepGoal(profile.age);
+  $("calcSleep").textContent=median===null?"자연 기상 중앙값을 구할 수 없어 일반 권장 하한 "+n(lower,2)+"시간을 사용합니다.":"Kaplan–Meier 생존확률이 처음 50% 이하가 되는 시간 = "+n(median,2)+"시간. 계획 시간 = max("+n(lower,2)+", min(10, "+n(median,2)+")) = "+n(goal,2)+"시간.";
+  $("calcBed").textContent="다음 예정 기상 "+fmt(wake)+" − 목표 "+n(goal,2)+"시간 ("+Math.round(goal*60)+"분) = "+fmt(goalBed)+" 목표 취침.";
+  $("calcVolume").textContent="겉보기 분포용적 Vd = 0.6 L/kg × "+n(profile.weight,3)+" kg = "+n(vd,3)+" L. 이는 실제 혈액량이 아닌 약동학적 모델의 분포용적입니다.";
+  $("calcConversion").textContent="연구 참고 농도 = 7.3 μmol/L × 194.19 g/mol ÷ 1,000 = 1.417587 mg/L.";
+  $("calcTarget").textContent="연구 참고 잔류량 R = 1.417587 mg/L × "+n(vd,3)+" L = "+n(target,2)+" mg.";
+  const rows=$("calcDrinkRows");rows.replaceChildren();
+  for(const r of [...records].sort((a,b)=>timestamp(a.day,a.time)-timestamp(b.day,b.time))){
+   const at=timestamp(r.day,r.time),dt=(now-at)/3600000,dg=(goalBed-at)/3600000,dose=r.qty*r.mg;
+   const tr=el("tr");for(const v of [fmt(at),r.drink,n(r.qty)+" × "+n(r.mg,3)+" = "+n(dose,3),n(dt,3),n(dose*Math.pow(2,-dt/5),3),dg<0?"섭취 전":n(dg,3),dg<0?"제외":n(dose*Math.pow(2,-dg/5),3)])tr.append(el("td",v));rows.append(tr);
+  }
+  if(!records.length){const tr=el("tr"),td=el("td","저장된 섭취 기록 없음");td.colSpan=7;tr.append(td);rows.append(tr)}
+  $("calcResidual").textContent="음료별 잔류량 합계: 현재 "+n(base.current,2)+" mg · 목표 취침 시 "+n(base.atGoal,2)+" mg (반감기 5시간).";
+  $("calcBlood").textContent="추정 혈장 농도 C = A/Vd. 현재 "+n(base.current,2)+" ÷ "+n(vd,3)+" ≈ "+n(base.current/vd,3)+" mg/L, 목표 취침 "+n(base.atGoal,2)+" ÷ "+n(vd,3)+" ≈ "+n(base.atGoal/vd,3)+" mg/L.";
+  const scenariosBody=$("calcScenarioRows");scenariosBody.replaceChildren();
+  for(const s of scenarios){const tr=el("tr"),minutes=Math.round((s.cross-now)/60000),expr=s.current<=target?n(s.current,2)+" ≤ "+n(target,2)+" → 0":s.h+" × log₂("+n(s.current,3)+" / "+n(target,3)+")";
+   for(const v of [s.h+"시간",expr,Math.floor(minutes/60)+"시간 "+minutes%60+"분",s.current<=target?"현재 참고값 이하":fmt(s.cross),n(s.atGoal,2)+" mg"])tr.append(el("td",v));scenariosBody.append(tr)}
+  $("calcConclusion").textContent="목표 취침 "+fmt(goalBed)+"에 5시간 모델 잔류량 "+n(base.atGoal,2)+" mg "+(base.atGoal>target?">":"≤")+" 참고량 "+n(target,2)+" mg. "+(base.atGoal>target?"연구 참고량 초과":"연구 참고량 이하 (숙면 보장 아님)")+".";
+ }
+ $("showCalculation").addEventListener("click",()=>{
+  const panel=$("calculationSteps"),open=panel.hidden;panel.hidden=!open;
+  $("showCalculation").setAttribute("aria-expanded",String(open));$("showCalculation").textContent=open?"계산 과정 닫기 ▴":"계산 과정 보기 ▾";
+  if(open)updateCaffeine();resize();
+ });
  function updateCaffeine(){
   const now=Date.now(),records=getRecords().filter(r=>timestamp(r.day,r.time)<=now),selected=getSelected(),daily=sum(records.filter(r=>r.day===selected),r=>r.qty*r.mg);
   $("selectedTotal").textContent=n(daily)+" mg";$("comparisonDate").textContent=selected+" 섭취 기록";
@@ -65,6 +91,7 @@ function mountAnalysis(ctx){
   $("planningTiming").textContent=goalBed<now?"목표 시각이 이미 지났습니다. 아래는 해당 시각까지의 기록으로 계산한 과거 추정입니다. 분해를 기다려 더 늦게 자지 마세요.":"목표 시각까지 추가 섭취가 없다고 가정합니다. 실제 수면시간 확보에는 입면 소요 등을 별도로 고려하세요.";
   const tbody=$("scenarioRows");tbody.replaceChildren();
   for(const s of scenarios){const tr=el("tr");for(const v of [s.h+"시간"+(s.h===5?" (기본)":""),n(s.current,2)+" mg",n(s.atGoal,2)+" mg",n(s.atBed,2)+" mg",s.current<=target?"현재 참고값 이하":fmt(s.cross)])tr.append(el("td",v));tbody.append(tr)}
+  if(!$("calculationSteps").hidden)renderCalculation({now,records,median,goal,wake,goalBed,vd,target,scenarios,base});
   const above=scenarios.filter(s=>s.atGoal>target).length;
   $("scenarioMessage").textContent=(goalBed<now?"이미 지난 목표 취침 시각: ":"목표 취침 시각 예측: ")+(above===0?"세 모델 모두 연구 참고량 이하입니다. 숙면을 보장하지 않습니다.":above===3?"세 모델 모두 연구 참고량을 초과합니다.":"반감기 가정에 따라 참고량 초과 여부가 달라집니다.")+" 카페인 분해를 기다려 취침을 늦추지 마세요. 추가 섭취를 피하고 수면 기회를 확보하세요.";
   const todays=records.filter(r=>r.day===kstDay(now));
