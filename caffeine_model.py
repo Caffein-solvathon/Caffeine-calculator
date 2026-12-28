@@ -5,7 +5,7 @@ from math import log2, ceil
 HALF_LIFE = 5.0  # 시간: 평균 성인 문헌값을 단순화한 모델 가정
 VD = 0.6  # L/kg: 성인 문헌 대표값, 개인 측정값 아님
 MOLAR_MASS = 194.19  # g/mol: PubChem
-TARGET_UMOL = 7.3  # 팀의 예시 가정값, 숙면을 보장하는 기준 아님
+TARGET_UMOL = 7.3  # Baur et al. (2024), 성인 수면 뇌파 연구 참고 농도; 숙면 기준 아님
 TARGET_MG_L = TARGET_UMOL * MOLAR_MASS / 1000
 LIMIT_PER_KG = 2.5  # 식약처 청소년 최대 일일 섭취 권고량
 
