@@ -11,19 +11,18 @@ button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,inpu
 .recordrow{display:flex;justify-content:space-between;align-items:center;gap:10px;border-bottom:1px solid #e4ece7;padding:9px 0}.recordtext{display:flex;flex-direction:column;min-width:0;overflow-wrap:anywhere}.delete,.refresh{background:#fff;border:1px solid #d2dfd7;border-radius:7px;padding:7px 10px;color:#405b4d;font-size:13px;flex-shrink:0}.result{background:#eff8f3;border-color:#d1e9db}.estimate{font-size:clamp(36px,8vw,58px);line-height:1.2;font-weight:800;color:#166b4a;letter-spacing:-.045em;font-variant-numeric:tabular-nums}.stats{display:grid;grid-template-columns:1fr 1fr;gap:12px;border-top:1px solid #d7e6dc;margin-top:15px;padding-top:12px}.stat{font-size:22px;font-weight:750}.note{font-size:12px;color:#56695e}.legend{display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;margin:8px 0;font-size:12px;color:#667970}
 @media(max-width:520px){.panel{padding:13px}.calpanel{padding:8px 3px}.calendar{gap:3px}.day{min-height:103px;padding:5px 3px;border-radius:6px;gap:3px}.day.selected{padding:4px 2px}.entry{font-size:10px;padding:3px 2px}.date{font-size:11px}.daytotal{font-size:9px}.todaytag{font-size:9px}.weekday{font-size:12px}.formgrid{gap:8px}}
 .meter{height:13px;border-radius:12px;background:#e4ece7;overflow:hidden;margin:14px 0 8px}.meter>div{height:100%;width:0;background:#187452;border-radius:12px}.subresult{padding:12px;background:#f1f7f4;border-radius:8px;margin:12px 0}.warning{background:#fff5e4;border-left:3px solid #b7791f;padding:10px;font-size:13px;color:#765019}.graph{width:100%;min-width:0}.tablewrap{overflow:auto}table{width:100%;border-collapse:collapse;font-size:13px}th,td{border-bottom:1px solid #d9e6df;text-align:left;padding:8px;white-space:nowrap}th{background:#f1f7f4}h3{font-size:17px;margin:20px 0 6px}.exports{display:flex;gap:8px;flex-wrap:wrap}details{margin-top:12px;font-size:13px}summary{cursor:pointer;font-weight:650}a{color:#176845}#deleteSleep{margin-top:8px}
-.choice{display:block;width:100%;padding:24px 12px;margin:16px 0;border:1px solid #b8d9c8;border-radius:12px;background:#eff8f3;color:#185f45;font-size:21px;font-weight:750}.choice small{display:block;font-size:13px;font-weight:400;margin-top:6px}.navback{display:block;width:100%;padding:12px;border:1px solid #b8d9c8;border-radius:9px;background:white;color:#185f45;font-weight:650;margin:12px 0}.app-page{min-width:0}#limitMessage{font-weight:700;font-size:18px}</style></head><body>
+.choice{display:block;width:100%;padding:24px 12px;margin:16px 0;border:1px solid #b8d9c8;border-radius:12px;background:#eff8f3;color:#185f45;font-size:21px;font-weight:750}.choice small{display:block;font-size:13px;font-weight:400;margin-top:6px}.navback{display:block;width:100%;padding:12px;border:1px solid #b8d9c8;border-radius:9px;background:white;color:#185f45;font-weight:650;margin:12px 0}.app-page{min-width:0}#limitMessage{font-weight:700;font-size:18px}.draft{border:1px solid #d9e6df;border-radius:12px;padding:12px;margin:12px 0;background:#f9fbfa}.drafthead{display:flex;align-items:center;justify-content:space-between;gap:8px}.drafthead strong{font-size:14px}.draftActions{display:flex;gap:8px}.draftActions button{flex:1;margin:4px 0}.draftTotal{display:flex;justify-content:space-between;gap:8px;padding:10px 2px;color:#185f45;font-size:14px}.draft .formgrid{margin-top:8px}.draft .delete{padding:5px 9px}button:disabled{opacity:.5;cursor:default}</style></head><body>
 <header><div class="eyebrow">CAFFEINE CHECK · CALENDAR</div><h1>☕ 나의 카페인 달력</h1><p class="muted">달력에서 기록하고 원하는 분석 기능을 선택하세요.</p><p class="muted" id="pageIndicator" aria-live="polite" tabindex="-1">1 / 4 · 기록 입력</p></header>
 <main><div id="page1" class="app-page"><section class="panel calpanel" aria-label="3주 달력"><h2>카페인 섭취 달력</h2><p class="muted" id="range"></p><div class="legend"><span>● 초록색 테두리: 선택 날짜</span><span>위에서부터 지지난주 · 지난주 · 이번 주</span></div><div id="calendar" class="calendar"></div></section><section class="panel" aria-label="음료 기록"><h2 id="selectedDate"></h2><div id="records"></div>
-<form id="form"><div class="formgrid">
-<label class="field full">음료 종류<select id="drink"></select></label>
-<label class="field full" id="customWrap" hidden>음료 이름<input id="custom" maxlength="60" placeholder="예: 제품명"></label>
-<label class="field">섭취 시각<input id="time" type="time" required></label>
-<label class="field">수량 (개/잔)<input id="qty" type="number" min="1" max="20" step="1" value="1" required></label>
-<label class="field full">1개당 카페인 함량 (mg)<input id="mg" type="number" min="0" max="1000" step="any" required><span class="muted">기본값은 예시 값입니다. 실제 제품 표시로 수정하세요.</span></label>
-</div><button class="primary" type="submit">+ 섭취 기록 추가</button></form>
+<form id="form" novalidate>
+<p class="muted">마신 음료를 각각 입력하세요. 같은 음료라도 섭취 시각이 다르면 별도 항목으로 추가하세요.</p>
+<div id="drinkDrafts"></div>
+<div class="draftActions"><button class="navback" id="addDrink" type="button">＋ 음료 종류 추가</button><button class="navback" id="clearDrinks" type="button">입력란 초기화</button></div>
+<div class="draftTotal">입력 중인 카페인 합계 <strong id="draftTotal">0 mg</strong></div>
+<button class="primary" type="submit">입력한 음료 모두 저장</button></form>
 <div id="status" class="status" role="status" aria-live="polite"></div>
 <p class="note">기록은 이 브라우저에만 저장됩니다. 다른 기기와 동기화되지 않으며 브라우저 데이터 삭제 시 사라질 수 있습니다.</p></section><section class="panel"><h2>몸무게 및 개인 설정</h2><p class="muted">몸무게를 입력하세요. 청소년이 기본 연령대입니다. 초기 취침·기상 시각은 예시 값이며 수정할 수 있습니다.</p>
-<p class="note">음료는 위의 ‘섭취 기록 추가’ 버튼으로 먼저 등록한 후 확인을 누르세요.</p><form id="profileForm"><div class="formgrid">
+<p class="note">음료를 먼저 저장하거나, 입력을 마친 뒤 확인을 누르면 한꺼번에 저장하고 다음 페이지로 이동합니다.</p><form id="profileForm"><div class="formgrid">
 <label class="field">몸무게 (kg)<input id="weight" type="number" min="1" max="300" step="0.1" placeholder="예: 60" required></label>
 <label class="field">연령대<select id="age" required><option value="teen">청소년 (13~18세)</option><option value="adult">성인 (19~60세)</option></select></label>
 <label class="field">평소 취침 시각<input id="planBed" type="time" value="23:00" required></label>
@@ -65,6 +64,7 @@ function validateRecord(r){return r&&typeof r.id==="string"&&typeof r.drink==="s
  const drinks=[["에너지음료 (250 mL)",80,"에너지음료"],["커피음료 (250 mL)",103,"커피음료"],["전문점 커피 (400 mL)",132,"커피"],["콜라 (355 mL)",35,"콜라"],["녹차 (티백 1개)",22,"녹차"],["커피믹스 (12 g)",56,"커피믹스"],["직접 입력",0,""]];
  const key="caffeine-calendar-v1:"+location.pathname;
  let records=[], persistent=true, today=kstDay(), selected=today, halfLife=5, analysis=null, activePage=1;
+ let drafts=[];
  const dateLabel=d=>{const [y,m,n]=d.split("-");return `${y}년 ${Number(m)}월 ${Number(n)}일`};
  const num=n=>Number(n.toFixed(1)).toLocaleString("ko-KR",{maximumFractionDigits:1});
  const currentTime=()=>new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Seoul",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date());
@@ -91,7 +91,7 @@ function validateRecord(r){return r&&typeof r.id==="string"&&typeof r.drink==="s
    for(const r of list){const item=node("div","entry");item.append(node("span","entrytime",r.time),node("span","entryname",r.drink),node("span","entrymg",num(r.qty*r.mg)+" mg"));cell.append(item)}
    if(!list.length&&!future)cell.append(node("span","empty","—"));
    if(list.length)cell.append(node("span","daytotal","합계 "+num(list.reduce((s,r)=>s+r.mg*r.qty,0))+" mg"));
-   cell.addEventListener("click",()=>{selected=d;$("time").value=d===today?currentTime():"12:00";drawCalendar();drawEditor();analysis?.update();resize()});
+   cell.addEventListener("click",()=>{if(d!==selected){if(hasDrafts()){status("입력 중인 음료를 모두 저장하거나 입력란을 초기화한 뒤 날짜를 변경하세요.",true);resize();return}selected=d;resetDrafts();status("")}drawCalendar();drawEditor();analysis?.update();resize()});
    grid.append(cell);
   }
   const ds=calendarDays(today);$("range").textContent=dateLabel(ds[0])+" ~ "+dateLabel(ds[20])+" · 최근 3주";
@@ -106,7 +106,7 @@ function validateRecord(r){return r&&typeof r.id==="string"&&typeof r.drink==="s
   if(!list.children.length)list.append(node("p","muted","아직 기록이 없어요. 아래에서 음료를 추가해 보세요."));
  }
  function updateEstimate(){
-  const now=Date.now();const d=kstDay(now);if(d!==today){const old=today;today=d;if(selected===old||!calendarDays(today).includes(selected)){selected=today;$("time").value=currentTime()}drawCalendar();drawEditor()}
+  const now=Date.now();const d=kstDay(now);if(d!==today){const old=today;today=d;if(!hasDrafts()&&(selected===old||!calendarDays(today).includes(selected))){selected=today;resetDrafts()}drawCalendar();drawEditor()}
   const amount=residual(records,now,halfLife);
   $("estimate").textContent=num(amount)+" mg";
   $("asof").textContent="한국 시간 "+dateLabel(today)+" "+currentTime()+" 기준 · 30초마다 갱신";
@@ -116,16 +116,53 @@ function validateRecord(r){return r&&typeof r.id==="string"&&typeof r.drink==="s
   if(activePage===2||activePage===3)updatePageSummary();
  }
  function render(){drawCalendar();drawEditor();updateEstimate();resize()}
- for(const [i,d] of drinks.entries()){const opt=node("option","",d[0]);opt.value=String(i);$("drink").append(opt)}
- function defaults(){const d=drinks[Number($("drink").value)];$("mg").value=d[1];$("customWrap").hidden=!!d[2];$("custom").required=!d[2]}
- $("drink").addEventListener("change",defaults);defaults();$("time").value=currentTime();
- $("form").addEventListener("submit",e=>{
-  e.preventDefault();const d=drinks[Number($("drink").value)];
-  const r={id:globalThis.crypto?.randomUUID?.()||String(Date.now())+"-"+Math.random().toString(36).slice(2),day:selected,time:$("time").value,drink:d[2]||$("custom").value.trim(),qty:Number($("qty").value),mg:Number($("mg").value)};
-  if(!$("mg").value||!$("qty").value||!validateRecord(r)){status("음료명, 시각, 수량과 함량을 올바르게 입력하세요.",true);return}
-  if(timestamp(r.day,r.time)>Date.now()){status("실제 섭취 기록만 저장할 수 있습니다. 미래 시각은 입력할 수 없습니다.",true);return}
-  records.push(r);if(save())status("저장 완료! 달력에 기록을 추가했습니다.");$("qty").value=1;render();
- });
+ // Each draft is an independent drink with its own amount and time.
+ function hasDrafts(){return drafts.some(d=>d.drink.value!==""||d.touched)}
+ function draftTotals(){
+  $("draftTotal").textContent=num(drafts.reduce((sum,d)=>{const q=Number(d.qty.value),m=Number(d.mg.value);return sum+(d.drink.value!==""&&d.mg.value!==""&&Number.isFinite(q)&&Number.isFinite(m)&&q>=1&&m>=0?q*m:0)},0))+" mg";
+  drafts.forEach((d,i)=>{d.heading.textContent="음료 "+(i+1)});
+  $("addDrink").disabled=drafts.length>=20;resize();
+ }
+ function addDraft(){
+  if(drafts.length>=20)return;
+  const card=node("div","draft"),head=node("div","drafthead"),heading=node("strong","","음료"),remove=node("button","delete","입력란 삭제");remove.type="button";
+  head.append(heading,remove);card.append(head);
+  const grid=node("div","formgrid");card.append(grid);
+  function field(label,control,full=false){const l=node("label","field"+(full?" full":""),label);l.append(control);grid.append(l);return l}
+  const drink=node("select");drink.name="drink";
+  const blank=node("option","","음료 종류 선택");blank.value="";drink.append(blank);
+  for(const [i,d] of drinks.entries()){const opt=node("option","",d[0]);opt.value=String(i);drink.append(opt)}
+  drink.value="";field("음료 종류",drink,true);
+  const custom=node("input");custom.name="custom";custom.maxLength=60;custom.placeholder="제품명";
+  const customWrap=field("음료 이름",custom,true);customWrap.hidden=true;
+  const time=node("input");time.name="time";time.type="time";time.value=selected===today?currentTime():"12:00";field("섭취 시각",time);
+  const qty=node("input");qty.name="qty";qty.type="number";qty.min="1";qty.max="20";qty.step="1";qty.value="1";field("수량 (개/잔)",qty);
+  const mg=node("input");mg.name="mg";mg.type="number";mg.min="0";mg.max="1000";mg.step="any";mg.value="";
+  const mgField=field("1개당 카페인 함량 (mg)",mg,true);mgField.append(node("span","muted","기본 함량은 예시 값입니다. 실제 제품 표시로 수정하세요."));
+  const draft={card,heading,drink,custom,time,qty,mg,touched:false};drafts.push(draft);
+  drink.addEventListener("change",()=>{const d=drink.value===""?null:drinks[Number(drink.value)];customWrap.hidden=!d||!!d[2];custom.value="";mg.value=d&&d[2]?String(d[1]):"";draft.touched=drink.value!=="";draftTotals()});
+  for(const input of [custom,time,qty,mg])input.addEventListener("input",()=>{draft.touched=true;draftTotals()});
+  remove.onclick=()=>{drafts=drafts.filter(d=>d!==draft);card.remove();if(!drafts.length)addDraft();draftTotals()};
+  $("drinkDrafts").append(card);draftTotals();
+ }
+ function resetDrafts(){$("drinkDrafts").replaceChildren();drafts=[];addDraft()}
+ function saveDrafts(required=false){
+  const pending=drafts.filter(d=>d.drink.value!==""||d.touched);
+  if(!pending.length){if(required)status("저장할 음료 종류를 선택하세요.",true);return !required}
+  const batch=[];
+  for(const d of pending){
+   const i=drafts.indexOf(d)+1,choice=d.drink.value===""?null:drinks[Number(d.drink.value)];
+   const r={id:globalThis.crypto?.randomUUID?.()||String(Date.now())+"-"+Math.random().toString(36).slice(2),day:selected,time:d.time.value,drink:choice?(choice[2]||d.custom.value.trim()):"",qty:Number(d.qty.value),mg:Number(d.mg.value)};
+   if(!choice||!d.mg.value||!d.qty.value||!validateRecord(r)){status("음료 "+i+": 음료명, 시각, 수량과 함량을 올바르게 입력하세요.",true);return false}
+   if(timestamp(r.day,r.time)>Date.now()){status("음료 "+i+": 실제 섭취 기록만 저장할 수 있습니다. 미래 시각은 입력할 수 없습니다.",true);return false}
+   batch.push(r);
+  }
+  // Validate all rows first, then save together. No partial or duplicate entries.
+  records.push(...batch);const ok=save();resetDrafts();if(ok)status(batch.length+"개 음료 기록을 저장했습니다.");render();return true;
+ }
+ $("addDrink").onclick=addDraft;$("clearDrinks").onclick=()=>{resetDrafts();status("입력란을 초기화했습니다. 기존 저장 기록은 유지됩니다.")};
+ $("form").addEventListener("submit",e=>{e.preventDefault();saveDrafts(true)});
+ resetDrafts();
  $("refresh").onclick=updateEstimate;
  window.addEventListener("message",e=>{if(e.source===parent&&e.data?.type==="streamlit:render"){const h=Number(e.data.args?.half_life);if(Number.isFinite(h)&&h>0)halfLife=h;updateEstimate();resize()}});
  analysis=mountAnalysis({$,getRecords:()=>records,getSelected:()=>selected,getHalf:()=>halfLife,resize});
@@ -150,7 +187,7 @@ function validateRecord(r){return r&&typeof r.id==="string"&&typeof r.drink==="s
  const saveProfile=$("profileForm").onsubmit;
  $("profileForm").onsubmit=e=>{
   saveProfile(e);
-  if(!$("profileStatus").className.includes("error")||$("profileStatus").textContent==="현재 화면에만 저장됨")goPage(2);
+  if(!$("profileStatus").className.includes("error")||$("profileStatus").textContent==="현재 화면에만 저장됨"){if(saveDrafts())goPage(2)}
  };
  send("streamlit:componentReady",{apiVersion:1});
  render();setInterval(updateEstimate,30000);
