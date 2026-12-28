@@ -20,7 +20,7 @@ button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,inpu
 <div class="draftActions"><button class="navback" id="addDrink" type="button">＋ 음료 종류 추가</button><button class="navback" id="clearDrinks" type="button">입력란 초기화</button></div>
 <div class="draftTotal">입력 중인 카페인 합계 <strong id="draftTotal">0 mg</strong></div>
 <button class="primary" type="submit">입력한 음료 모두 저장</button></form>
-<div id="status" class="status" role="status" aria-live="polite"></div>
+<div id="status" class="status" role="status" aria-live="polite"></div><label class="field full">선택 날짜의 카페인 기록 상태<select id="intakeComplete"><option value="unknown">미완료 / 미확인</option><option value="complete">하루 전체 섭취 기록 완료</option><option value="none">카페인 미섭취 (0 mg)</option></select></label><p id="completeNote" class="note">실제 하루 기록을 확인한 뒤 선택하세요. 음료 기록을 수정하면 확인 상태가 초기화됩니다.</p>
 <p class="note">기록은 이 브라우저에만 저장됩니다. 다른 기기와 동기화되지 않으며 브라우저 데이터 삭제 시 사라질 수 있습니다.</p></section><section class="panel"><h2>몸무게 및 개인 설정</h2><p class="muted">몸무게를 입력하세요. 청소년이 기본 연령대입니다. 초기 취침·기상 시각은 예시 값이며 수정할 수 있습니다.</p>
 <p class="note">음료를 먼저 저장하거나, 입력을 마친 뒤 확인을 누르면 한꺼번에 저장하고 다음 페이지로 이동합니다.</p><form id="profileForm"><div class="formgrid">
 <label class="field">몸무게 (kg)<input id="weight" type="number" min="1" max="300" step="0.1" placeholder="예: 60" required></label>
@@ -47,9 +47,11 @@ button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,inpu
 <p>현재 잔류량 A가 참고량 R보다 크면 추가 경과시간 = h × log₂(A/R). 이미 참고량 이하이면 0시간입니다. 표시 시각은 분 단위로 올림합니다.</p>
 <div class="tablewrap"><table><thead><tr><th>반감기</th><th>현재 잔류량과 대입식</th><th>추가 경과</th><th>도달 시각</th><th>목표 취침 잔류량</th></tr></thead><tbody id="calcScenarioRows"></tbody></table></div>
 <p id="calcConclusion"></p><p class="note">중간 수치는 표시용 반올림이며 실제 계산은 반올림 전 값으로 합니다. 0.6 L/kg 및 반감기는 문헌 기반 모델 가정이며, 7.3 μmol/L는 성인 수면 연구의 참고 농도입니다. 실제 개인 반감기나 숙면을 보장하는 기준이 아닙니다. 카페인 분해를 기다려 취침을 늦추지 마세요.</p>
-</div></div><h3>반감기 개인차 비교 (3·5·8시간)</h3><p class="note">동일한 섭취 기록으로 세 모델을 계산합니다. 범위는 시뮬레이션 가정이며 개인별 실제 반감기나 통계적 신뢰구간이 아닙니다. 5시간은 기본 모델입니다.</p><div class="tablewrap"><table><thead><tr><th>반감기</th><th>현재 잔류량</th><th>목표 취침 시점</th><th>예정 취침 시점</th><th>참고량 이하 도달 예상</th></tr></thead><tbody id="scenarioRows"></tbody></table></div><p class="subresult" id="scenarioMessage" role="status"></p>
-<h3>시간별 카페인 잔류량</h3><div class="graph" id="decayGraph"></div><p class="note">청록 실선: 반감기 3시간 · 초록 실선: 5시간 · 보라 실선: 8시간 · 황색 점선: 연구 참고량 · 파란 점선: 목표 취침 · 회색 점선: 예정 취침. 과거 및 미래 시각은 한국 시간입니다.</p></div>
-<p class="warning">7.3 μmol/L는 성인 수면 뇌파 연구의 참고 농도이며 청소년의 숙면 기준이 아닙니다. 예측 시각에 맞춰 취침을 늦추지 말고 충분한 수면을 확보하세요. 반감기 5시간과 분포용적 0.6 L/kg은 성인 문헌 기반 가정입니다. 3~8시간 바깥의 반감기도 가능합니다. 수면 기록만으로 개인의 반감기를 추정할 수 없습니다.</p>
+</div></div><section class="panel"><h2>나의 카페인 반감기 모델 분석</h2><p class="muted">수면 반응을 설명하는 탐색적 적합값 · 실제 혈중 반감기 측정 아님</p>
+<div class="stat" id="personalHalf">분석 준비 중</div><p id="personalProgress"></p><p id="personalReason"></p><p id="personalPrediction" class="subresult" hidden></p>
+<details><summary>반감기 추정 과정 보기</summary><p>최근 90일의 유효 기록으로 3.0~8.0시간 후보 51개를 비교합니다. A=ΣD×2^(-Δt/h), 수면 잠복기 L=a+bA (a,b≥0). 체중이 일정할 때 b는 농도 기준 민감도를 재표현한 값입니다. 각 후보의 제곱오차 합 SSE를 최소화합니다.</p><p>취침 날짜와 앞선 3일의 카페인 기록 완료, 잠복기, 특이사항 없음이 필요합니다. 8시간 반감기 모델에서 취침 잔류량 1mg 이하인 날을 낮은 노출 기준으로 정의합니다. 1mg은 분석용 임의 기준이며 안전 기준이 아닙니다.</p><p id="personalDiagnostics"></p><div id="personalGraph" class="graph"></div><p class="note">시간순 마지막 20%(최소 4일) 검증에서 5시간 모델보다 RMSE 10% 이상 개선, 상수 모델보다 개선, 탐색 경계 제외, 근소 오차 후보 폭 ≤2시간, 전체/학습 추정 차이 ≤1시간을 요구합니다. 이 조건은 연구 검증을 받은 진단 기준이 아닙니다. 교란요인과 민감도 때문에 실제 반감기는 식별할 수 없습니다. 기록 확보를 위해 카페인을 더 마시거나 취침을 늦추지 마세요.</p></details></section><h3>반감기 개인차 비교 (3·5·8시간)</h3><p class="note">동일한 섭취 기록으로 세 모델을 계산합니다. 범위는 시뮬레이션 가정이며 개인별 실제 반감기나 통계적 신뢰구간이 아닙니다. 5시간은 기본 모델입니다.</p><div class="tablewrap"><table><thead><tr><th>반감기</th><th>현재 잔류량</th><th>목표 취침 시점</th><th>예정 취침 시점</th><th>참고량 이하 도달 예상</th></tr></thead><tbody id="scenarioRows"></tbody></table></div><p class="subresult" id="scenarioMessage" role="status"></p>
+<h3>시간별 카페인 잔류량</h3><div class="graph" id="decayGraph"></div><p class="note">개인화 모델은 별도 결과에 표시합니다. 청록 실선: 반감기 3시간 · 초록 실선: 5시간 · 보라 실선: 8시간 · 황색 점선: 연구 참고량 · 파란 점선: 목표 취침 · 회색 점선: 예정 취침. 과거 및 미래 시각은 한국 시간입니다.</p></div>
+<p class="warning">7.3 μmol/L는 성인 수면 뇌파 연구의 참고 농도이며 청소년의 숙면 기준이 아닙니다. 예측 시각에 맞춰 취침을 늦추지 말고 충분한 수면을 확보하세요. 반감기 5시간과 분포용적 0.6 L/kg은 성인 문헌 기반 가정입니다. 3~8시간 바깥의 반감기도 가능합니다. 수면 기록만으로 실제 생리학적 반감기를 측정할 수 없습니다. 개인화 모델은 탐색적 수면 반응 적합값입니다.</p>
 <details><summary>계산 원리</summary><p>A(t) = Σ Dᵢ × 2<sup>−(t−tᵢ)/h</sup> (mg), C(t) = A(t)/(0.6 × 체중) (mg/L)</p><p>참고량 = 7.3 × 194.19 / 1000 × 0.6 × 체중 (mg). 현재량이 참고량보다 크면 경과시간 = h × log₂(현재량/참고량), 아니면 0시간. h = 3, 5, 8시간 각각의 현재량을 사용합니다. 목표 취침 시각 = 다음 예정 기상 시각 − 목표 취침~기상 시간.</p><p class="note">섭취 즉시 흡수, 일정한 반감기, 단일 구획으로 단순화합니다. 등록한 기록만 반영하며 실제 측정값이 아닙니다.</p></details></section><button type="button" class="navback" data-go="2">← 기능 선택으로 돌아가기</button><details class="panel"><summary>수면 일지 및 최근 7일 분석 · CSV</summary><section class="panel"><h2>수면 일지</h2><p class="muted" id="sleepDay"></p><p class="muted">취침 날짜와 기상 날짜를 각각 직접 선택하세요. 과거 기록도 입력할 수 있습니다. 기상 날짜를 선택하면 그날의 기존 기록을 불러옵니다. 기상일당 1건이며 다시 저장하면 수정됩니다. 초기 취침/기상 시각은 예시 값입니다.</p>
 <form id="sleepForm"><div class="formgrid">
 <label class="field">취침 날짜<input id="bedDay" type="date" required></label>
@@ -57,7 +59,10 @@ button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,inpu
 <label class="field">기상 날짜<input id="wakeDay" type="date" required></label>
 <label class="field">기상 시각<input id="actualWake" type="time" required></label>
 <label class="field full">기상 방식<select id="wakeType" required><option value="">선택</option><option value="natural">자연 기상</option><option value="forced">알람·등교 등 강제 기상</option></select></label>
-</div><button type="submit" class="primary">수면 기록 저장 / 수정</button></form><button type="button" id="deleteSleep" class="delete" hidden>이 날짜의 수면 기록 삭제</button><div id="sleepStatus" class="status" role="status"></div></section><section class="panel"><h2>최근 7일 수면 분석</h2><p class="muted" id="sleepCoverage"></p><div class="stats"><div><div class="muted">평균 취침~기상 시간</div><div class="stat" id="avgSleep">—</div></div><div><div class="muted">취침~기상 시간의 권장 하한 대비 부족 합계</div><div class="stat" id="sleepDebt">—</div></div></div>
+<label class="field">잠들기까지 걸린 시간 (분, 선택)<input id="sleepLatency" type="number" min="0" max="240" step="1" placeholder="모르면 비워두기"></label>
+<label class="field">수면에 영향을 준 특이사항<select id="sleepFactors"><option value="unknown">모르겠음 / 미확인</option><option value="none">특이사항 없음</option><option value="yes">특이사항 있음</option></select></label>
+<div class="field full" id="factorOptions" hidden><label><input type="checkbox" id="factorStress"> 시험·스트레스</label><label><input type="checkbox" id="factorNap"> 낮잠</label><label><input type="checkbox" id="factorSchedule"> 평소와 다른 취침시간</label><label><input type="checkbox" id="factorHealth"> 질병·약물</label><label><input type="checkbox" id="factorOther"> 기타</label></div>
+</div><p class="note">개인화 분석은 입면시간을 알고 특이사항이 없는 기록만 사용합니다. 다른 수면 통계는 기존 취침~기상 간격을 유지합니다.</p><button type="submit" class="primary">수면 기록 저장 / 수정</button></form><button type="button" id="deleteSleep" class="delete" hidden>이 날짜의 수면 기록 삭제</button><div id="sleepStatus" class="status" role="status"></div></section><section class="panel"><h2>최근 7일 수면 분석</h2><p class="muted" id="sleepCoverage"></p><div class="stats"><div><div class="muted">평균 취침~기상 시간</div><div class="stat" id="avgSleep">—</div></div><div><div class="muted">취침~기상 시간의 권장 하한 대비 부족 합계</div><div class="stat" id="sleepDebt">—</div></div></div>
 <p class="note">취침~기상 시간 = 기상 시각 − 취침 시각. 입면 소요와 중간 각성을 측정하지 않으므로 실제 수면시간보다 길 수 있습니다. 청소년 8~10시간, 성인 7시간 이상 (AASM)과의 비교는 참고용이며 실제 수면 부족량이 아닙니다.</p>
 <div class="tablewrap"><table><thead><tr><th>기상일</th><th>취침~기상 시간</th><th>기상 방식</th></tr></thead><tbody id="sleepRows"></tbody></table></div>
 <h3>Kaplan–Meier 자연 기상 생존분석</h3><p id="kmNote" class="muted"></p><div class="subresult"><span class="muted">자연 기상 중앙값 (생존확률이 처음 50% 이하인 시각)</span><div class="stat" id="kmMedianValue">—</div><p class="note">수면 기회를 계획하는 보조 지표이며 실제 필요 수면량이 아닙니다.</p></div><div id="kmGraph" class="graph"></div><p class="note">자연 기상 = 사건(1), 알람 등 강제 기상 = 우측 중도절단(0). 황색 + 표시가 중도절단입니다. S(t)=Π(1−dᵢ/nᵢ). 7일 내 동일인의 반복 관측은 독립성 및 비정보성 중도절단 가정을 만족하지 않을 수 있어 탐색용으로만 해석합니다. 취침~기상 간격을 관측시간으로 사용합니다. 이 분석은 카페인 반감기를 추정하거나 보정하지 못합니다.</p>
@@ -101,6 +106,7 @@ function validateRecord(r){return r&&typeof r.id==="string"&&typeof r.drink==="s
    const top=node("div","daytop");top.append(node("span","date",d.slice(5).replace("-","/")));if(d===today)top.append(node("span","todaytag","오늘"));cell.append(top);
    for(const r of list){const item=node("div","entry");item.append(node("span","entrytime",r.time),node("span","entryname",r.drink),node("span","entrymg",num(r.qty*r.mg)+" mg"));cell.append(item)}
    if(!list.length&&!future)cell.append(node("span","empty","—"));
+   if(!future){const mark=analysis?.dayStatus(d);if(mark&&mark!=="unknown")cell.append(node("span","daytotal",mark==="none"?"✓ 미섭취":"✓ 기록 완료"))}
    if(list.length)cell.append(node("span","daytotal","합계 "+num(list.reduce((s,r)=>s+r.mg*r.qty,0))+" mg"));
    cell.addEventListener("click",()=>{if(d!==selected){if(hasDrafts()){status("입력 중인 음료를 모두 저장하거나 입력란을 초기화한 뒤 날짜를 변경하세요.",true);resize();return}selected=d;resetDrafts();status("")}drawCalendar();drawEditor();analysis?.update();resize()});
    grid.append(cell);
@@ -176,7 +182,7 @@ function validateRecord(r){return r&&typeof r.id==="string"&&typeof r.drink==="s
  resetDrafts();
  $("refresh").onclick=updateEstimate;
  window.addEventListener("message",e=>{if(e.source===parent&&e.data?.type==="streamlit:render"){const h=Number(e.data.args?.half_life);if(Number.isFinite(h)&&h>0)halfLife=h;updateEstimate();resize()}});
- analysis=mountAnalysis({$,getRecords:()=>records,getSelected:()=>selected,getHalf:()=>halfLife,resize});
+ analysis=mountAnalysis({$,getRecords:()=>records,getSelected:()=>selected,getHalf:()=>halfLife,resize,refreshCalendar:drawCalendar});
  // Navigation only hides panels; it never resets forms or saved records.
  function updatePageSummary(){
   const list=onDay(selected).filter(r=>timestamp(r.day,r.time)<=Date.now());
