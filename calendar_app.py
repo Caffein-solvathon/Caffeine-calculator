@@ -1,4 +1,4 @@
-"""한 화면 달력 버전. 기존 app.py는 변경하지 않는다."""
+"""통합 달력 앱: 기존 달력 배포 주소와 호환되는 실행 파일."""
 from pathlib import Path
 import streamlit as st
 from streamlit.components.v1 import declare_component
