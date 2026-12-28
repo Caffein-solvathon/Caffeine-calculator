@@ -2,13 +2,13 @@
 function mountAnalysis(ctx){
  const {$,getRecords,getSelected,getHalf,resize}=ctx;
  const store="caffeine-calendar-analysis-v1:"+location.pathname;
- let profile=null,sleeps=[],completed={},storageOK=true,fitCache=null,fitKey="";
+ let profile=null,sleeps=[],completed={},storageOK=true,fitCache=null,fitKey="",realAnalysis=null;
  const timeOK=x=>typeof x==="string"&&/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(x);
  const dayOK=x=>typeof x==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(x)&&Number.isFinite(timestamp(x,"00:00"))&&kstDay(timestamp(x,"00:00"))===x;
  const validProfile=p=>p&&["teen","adult"].includes(p.age)&&Number.isFinite(p.weight)&&p.weight>=1&&p.weight<=300&&timeOK(p.bed)&&timeOK(p.wake)&&p.bed!==p.wake;
  const validSleep=r=>r&&dayOK(r.day)&&dayOK(r.bedDay)&&timeOK(r.bed)&&timeOK(r.wake)&&typeof r.natural==="boolean"&&timestamp(r.day,r.wake)<=Date.now()&&timestamp(r.day,r.wake)-timestamp(r.bedDay,r.bed)<=24*3600000&&duration(timestamp(r.bedDay,r.bed),timestamp(r.day,r.wake),0,0)>0;
  try{const raw=localStorage.getItem(store);if(raw){const data=JSON.parse(raw);profile=validProfile(data.profile)?data.profile:null;sleeps=Array.isArray(data.sleeps)?data.sleeps.filter(validSleep).map(r=>({day:r.day,bedDay:r.bedDay,bed:r.bed,wake:r.wake,natural:r.natural,latency:Number.isInteger(r.latency)&&r.latency>=0&&r.latency<=240?r.latency:null,factors:["none","yes"].includes(r.factors)?r.factors:"unknown",flags:Array.isArray(r.flags)?r.flags.filter(x=>["Stress","Nap","Schedule","Health","Other"].includes(x)):[]})):[];completed=data.completed&&typeof data.completed==="object"&&!Array.isArray(data.completed)?data.completed:{}}}catch{storageOK=false}
- function save(){try{localStorage.setItem(store,JSON.stringify({profile,sleeps,completed}));return true}catch{storageOK=false;return false}}
+ function save(){if(ctx.isDemo?.())return true;try{localStorage.setItem(store,JSON.stringify({profile,sleeps,completed}));return true}catch{storageOK=false;return false}}
  function notice(id,msg,error=false){$(id).textContent=msg;$(id).className=error?"status error":"status"}
  function fmt(ms){return new Intl.DateTimeFormat("ko-KR",{timeZone:"Asia/Seoul",month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date(ms))}
  const n=(v,d=1)=>Number(v.toFixed(d)).toLocaleString("ko-KR",{maximumFractionDigits:d});
@@ -131,7 +131,16 @@ function mountAnalysis(ctx){
   $("personalProgress").textContent="유효 기록 "+f.count+" / 최소 14일 · 낮은 노출 "+f.low+" / 최소 5일";
   $("personalReason").textContent=f.reason;
   $("personalDiagnostics").textContent=f.curve.length?"기준 잠복기(낮은 노출 평균) "+n(f.baseline,1)+"분 · 학습 "+f.train+"일 / 검증 "+f.test+"일 · 검증 RMSE 개인화 "+n(f.rmse,2)+"분 / 5시간 "+n(f.rmse5,2)+"분 / 상수 "+n(f.constant,2)+"분 · 근소 오차 후보 폭 "+n(f.near[0],1)+"~"+n(f.near[1],1)+"시간 (신뢰구간 아님).":"기록 조건이 충족되면 후보별 SSE와 검증 결과를 표시합니다.";
-  svgChart("personalGraph",f.curve.map(p=>({x:p.h,y:p.sse})),{min:3,max:8,ymax:Math.max(1,...f.curve.map(p=>p.sse))*1.05,xFmt:x=>n(x,1)+"h",yFmt:y=>n(y,1),xLabel:"반감기 후보",yLabel:"SSE (분²)",label:"반감기 후보별 수면 잠복기 적합 오차"});
+  $("personalGraphNote").textContent=f.curve.length?"51개 후보 · 최소 제곱오차 위치 "+n(f.candidate,1)+"시간 (점선) · "+(f.accepted?"검증 기준 통과":"검증 미통과: 개인화 추정 보류")+(ctx.isDemo?.()?" · 가상 데이터":""):"현재 유효 기록이 부족하거나 노출 패턴이 충분하지 않아 후보별 오차를 계산하지 않습니다. 가상 기록 체험 모드에서 예시를 확인할 수 있습니다.";
+  svgChart("personalGraph",f.curve.map(p=>({x:p.h,y:p.sse})),{min:3,max:8,ymax:Math.max(1,...f.curve.map(p=>p.sse))*1.05,marker:f.candidate,xFmt:x=>n(x,1)+"h",yFmt:y=>n(y,1),xLabel:"반감기 후보",yLabel:"SSE (분²)",label:"반감기 후보별 수면 잠복기 적합 오차"});
+  const errorRows=$("personalErrorRows");errorRows.replaceChildren();
+  for(const p of f.curve){const tr=el("tr");if(p.h===f.candidate)tr.className="candidateMin";tr.append(el("td",n(p.h,1)+(p.h===f.candidate?" (최소)":"")),el("td",n(p.sse,3)));errorRows.append(tr)}
+  const bars=$("validationBars");bars.replaceChildren();
+  if(f.curve.length){
+   const metrics=[["학습 적합 모델",f.rmse],["5시간 고정",f.rmse5],["상수 모델",f.constant]],max=Math.max(1,...metrics.map(x=>x[1]));
+   for(const [name,v] of metrics){const row=el("div");row.className="validationRow";const track=el("div");track.className="validationTrack";const fill=el("div");fill.className="validationFill";fill.style.width=(v/max*100)+"%";track.append(fill);row.append(el("span",name),track,el("strong",n(v,2)+"분"));bars.append(row)}
+   $("validationNote").textContent="시간순 검증 "+f.test+"일 · RMSE가 낮을수록 해당 기록의 예측 오차가 작습니다. "+(f.accepted?"검증 조건 통과":"검증 조건 미충족")+". 전체 자료 재적합값과 학습 구간 적합값은 다를 수 있습니다.";
+  }else $("validationNote").textContent="검증 자료 조건 충족 후 표시합니다.";
   $("personalPrediction").hidden=!f.accepted;
   if(f.accepted){const current=residual(records,now,f.h),atGoal=residual(records,goalBed,f.h);$("personalPrediction").textContent="개인화 모델 "+n(f.h,1)+"시간 · 현재 "+n(current,2)+" mg · 목표 취침 "+n(atGoal,2)+" mg · 참고량 "+(atGoal>target?"초과":"이하 (숙면 보장 아님)")+" · 참고량 이하 예상 "+(current<=target?"현재":fmt(crossing(now,current,target,f.h)))+". 기존 3·5·8시간 예측도 유지합니다."}
  }
@@ -218,9 +227,20 @@ function mountAnalysis(ctx){
  $("profileForm").onsubmit=e=>{e.preventDefault();const p={weight:Number($("weight").value),age:$("age").value,bed:$("planBed").value,wake:$("planWake").value};if(!validProfile(p)){notice("profileStatus","몸무게, 연령대, 서로 다른 취침·기상 시각을 입력하세요.",true);return}profile=p;const ok=save();notice("profileStatus",ok?"개인 설정 저장 완료":"현재 화면에만 저장됨",!ok);update()};
  $("sleepForm").onsubmit=e=>{e.preventDefault();const r={day:$("wakeDay").value,bedDay:$("bedDay").value,bed:$("actualBed").value,wake:$("actualWake").value,natural:$("wakeType").value==="natural",latency:$("sleepLatency").value===""?null:Number($("sleepLatency").value),factors:$("sleepFactors").value,flags:$("sleepFactors").value==="yes"?flags.filter(k=>$("factor"+k).checked):[]};if(r.latency!==null&&(!Number.isInteger(r.latency)||r.latency<0||r.latency>240||r.latency>hours(r)*60)){notice("sleepStatus","입면 시간은 0~240분이며 취침~기상 시간 이하여야 합니다.",true);return}if(!["natural","forced"].includes($("wakeType").value)||!validSleep(r)){notice("sleepStatus","기상 시각은 현재 이전이어야 하고, 취침부터 기상까지 24시간 이하, 취침~기상 시간은 0보다 커야 합니다. 모든 항목을 확인하세요.",true);return}sleeps=sleeps.filter(x=>x.day!==r.day);sleeps.push(r);const ok=save();notice("sleepStatus",ok?r.day+" 기상 기록 저장 완료"+(r.day<shiftDay(kstDay(),-6)?" (최근 7일 분석 범위 밖)":""):"현재 화면에만 저장됨",!ok);fillSleep(r.day);update()};
  $("deleteSleep").onclick=()=>{const day=$("wakeDay").value;if(!dayOK(day)||!sleeps.some(x=>x.day===day))return;sleeps=sleeps.filter(x=>x.day!==day);const ok=save();notice("sleepStatus",ok?day+" 기상 기록 삭제 완료":"저장 실패",!ok);fillSleep(day);update()};
- function download(name,rows){const url=URL.createObjectURL(new Blob([csv(rows)],{type:"text/csv;charset=utf-8"}));const a=el("a");a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),3000)}
+ function download(name,rows){if(ctx.isDemo?.())name="DEMO_"+name;const url=URL.createObjectURL(new Blob([csv(rows)],{type:"text/csv;charset=utf-8"}));const a=el("a");a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),3000)}
  $("exportCaffeine").onclick=()=>download("caffeine_records.csv",[["날짜","시각(KST)","음료","수량","1개당 mg","총 mg"],...getRecords().map(r=>[r.day,r.time,r.drink,r.qty,r.mg,r.qty*r.mg])]);
  $("exportSleep").onclick=()=>download("sleep_7days.csv",[["기상 날짜","취침 날짜","취침 시각","기상 시각","취침~기상 시간 h","입면 소요 분","특이사항 여부","자연기상 사건(1=자연,0=강제)","취침~기상 시간의 권장 하한 대비 부족 h"],...week().map(r=>[r.day,r.bedDay,r.bed,r.wake,hours(r),r.latency??"",r.factors,r.natural?1:0,profile?Math.max(0,sleepGoal(profile.age)-hours(r)):""])]);
  $("exportKM").onclick=()=>download("kaplan_meier_7days.csv",[["취침~기상 시간 h","위험집단","자연기상 사건","중도절단","생존확률"],...km(week().map(r=>({hours:hours(r),natural:r.natural}))).map(p=>[p.hours,p.risk,p.events,p.censored,p.survival])]);
- return {update,dayStatus};
+ function setDemo(sample){
+  if(sample){
+   if(realAnalysis)return;
+   realAnalysis={profile,sleeps,completed,storageOK};
+   profile=sample.profile;sleeps=sample.sleeps;completed={};storageOK=true;
+   for(const day of sample.completedDays)completed[day]={status:getRecords().some(r=>r.day===day&&r.qty*r.mg>0)?"complete":"none",signature:signature(day)};
+  }else if(realAnalysis){({profile,sleeps,completed,storageOK}=realAnalysis);realAnalysis=null;}
+  fitKey="";fitCache=null;lastSelected=null;
+  $("weight").value=profile?.weight??"";$("age").value=profile?.age??"teen";$("planBed").value=profile?.bed??"23:00";$("planWake").value=profile?.wake??"07:00";
+  notice("profileStatus","");notice("sleepStatus","");notice("completeNote","실제 하루 기록을 확인한 뒤 선택하세요. 음료 기록을 수정하면 확인 상태가 초기화됩니다.");
+ }
+ return {update,dayStatus,setDemo};
 }

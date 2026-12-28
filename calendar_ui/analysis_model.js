@@ -83,3 +83,20 @@ function weeklySummary(days,records,sleeps,weight,age,dayStatus){
  const intervals=sleeps.map(r=>r.hours);
  return {daily,limit,over:limit===null?null:daily.filter(d=>d.total>limit).length,confirmed:daily.filter(d=>d.confirmed).length,average:intervals.length?intervals.reduce((a,b)=>a+b,0)/intervals.length:null,sleepCount:intervals.length};
 }
+
+// Deterministic synthetic demo, not an observed or recommended consumption pattern.
+function buildDemoData(today,now){
+ const shift=(d,k)=>new Date(Date.parse(d+"T00:00:00Z")+k*86400000).toISOString().slice(0,10),at=(d,t)=>Date.parse(d+"T"+t+":00+09:00");
+ const records=[],sleeps=[],completedDays=[];
+ for(let i=0;i<56;i++){
+  const day=shift(today,i-57),p=i%8;
+  if(p<4){const times=["09:00","13:00","17:00","19:00"],amounts=[80,100,60,120];records.push({id:"demo-"+i,day,time:times[p],drink:p%2?"커피 (가상)":"에너지음료 (가상)",qty:1,mg:amounts[(i+Math.floor(i/8))%4]});if(p===1)records.push({id:"demo-extra-"+i,day,time:"10:00",drink:"녹차 (가상)",qty:1,mg:22})}
+  completedDays.push(day);
+  if(i<3)continue;
+  const bed="23:00",wakeDay=shift(day,1),natural=[0,6].includes(new Date(wakeDay+"T00:00:00Z").getUTCDay()),wake=natural?"08:00":"06:30";
+  const x=records.reduce((s,r)=>{const dt=(at(day,bed)-at(r.day,r.time))/3600000;return dt>=0?s+r.mg*r.qty*2**(-dt/6):s},0);
+  sleeps.push({day:wakeDay,bedDay:day,bed,wake,natural,latency:Math.round(10+.7*x+((i%3)-1)*.3),factors:"none",flags:[]});
+ }
+ for(const [time,mg,drink] of [["08:00",80,"커피 (가상)"],["12:00",35,"콜라 (가상)"]])if(at(today,time)<=now)records.push({id:"demo-today-"+time,day:today,time,mg,drink,qty:1});
+ return {profile:{weight:60,age:"teen",bed:"23:00",wake:"07:00"},records,sleeps,completedDays};
+}
