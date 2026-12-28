@@ -12,7 +12,7 @@ button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,inpu
 @media(max-width:520px){.panel{padding:13px}.calpanel{padding:8px 3px}.calendar{gap:3px}.day{min-height:103px;padding:5px 3px;border-radius:6px;gap:3px}.day.selected{padding:4px 2px}.entry{font-size:10px;padding:3px 2px}.date{font-size:11px}.daytotal{font-size:9px}.todaytag{font-size:9px}.weekday{font-size:12px}.formgrid{gap:8px}}
 </style></head><body>
 <header><div class="eyebrow">CAFFEINE CHECK · CALENDAR</div><h1>☕ 나의 카페인 달력</h1><p class="muted">마신 날을 직접 눌러 기록하세요. 화면 이동 없이 한곳에서 관리할 수 있어요.</p></header>
-<section class="panel calpanel" aria-label="3주 달력"><h2>카페인 섭취 달력</h2><p class="muted" id="range"></p><div class="legend"><span>● 초록색 테두리: 선택 날짜</span><span>위에서부터 이번 주 · 지난주 · 지지난주</span></div><div id="calendar" class="calendar"></div></section>
+<section class="panel calpanel" aria-label="3주 달력"><h2>카페인 섭취 달력</h2><p class="muted" id="range"></p><div class="legend"><span>● 초록색 테두리: 선택 날짜</span><span>위에서부터 지지난주 · 지난주 · 이번 주</span></div><div id="calendar" class="calendar"></div></section>
 <section class="panel" aria-label="음료 기록"><h2 id="selectedDate"></h2><div id="records"></div>
 <form id="form"><div class="formgrid">
 <label class="field full">음료 종류<select id="drink"></select></label>
@@ -27,7 +27,7 @@ button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,inpu
 <script>
 function kstDay(ms=Date.now()){return new Date(ms+9*3600000).toISOString().slice(0,10)}
 function shiftDay(day,delta){const d=new Date(day+"T00:00:00Z");d.setUTCDate(d.getUTCDate()+delta);return d.toISOString().slice(0,10)}
-function calendarDays(today){const weekday=new Date(today+"T00:00:00Z").getUTCDay();const monday=shiftDay(today,-((weekday+6)%7));return Array.from({length:21},(_,i)=>shiftDay(monday,-7*Math.floor(i/7)+i%7))}
+function calendarDays(today){const weekday=new Date(today+"T00:00:00Z").getUTCDay();const monday=shiftDay(today,-((weekday+6)%7));return Array.from({length:21},(_,i)=>shiftDay(monday,-14+i))}
 function timestamp(day,time){return Date.parse(day+"T"+time+":00+09:00")}
 function residual(records,now,halfLife=5){return records.reduce((sum,r)=>{const at=timestamp(r.day,r.time);return at<=now?sum+r.mg*r.qty*Math.pow(2,-(now-at)/3600000/halfLife):sum},0)}
 function validateRecord(r){return r&&typeof r.id==="string"&&typeof r.drink==="string"&&r.drink.length>0&&r.drink.length<=60&&/^\d{4}-\d{2}-\d{2}$/.test(r.day)&&/^\d{2}:\d{2}$/.test(r.time)&&Number.isFinite(timestamp(r.day,r.time))&&Number.isFinite(r.mg)&&r.mg>=0&&r.mg<=1000&&Number.isInteger(r.qty)&&r.qty>=1&&r.qty<=20}
@@ -65,7 +65,7 @@ function validateRecord(r){return r&&typeof r.id==="string"&&typeof r.drink==="s
    cell.addEventListener("click",()=>{selected=d;$("time").value=d===today?currentTime():"12:00";drawCalendar();drawEditor();resize()});
    grid.append(cell);
   }
-  const ds=calendarDays(today);$("range").textContent=dateLabel(ds[14])+" ~ "+dateLabel(ds[6])+" · 이번 주부터 2주 전까지";
+  const ds=calendarDays(today);$("range").textContent=dateLabel(ds[0])+" ~ "+dateLabel(ds[20])+" · 최근 3주";
  }
  function drawEditor(){
   $("selectedDate").textContent=dateLabel(selected)+" 섭취 기록";
