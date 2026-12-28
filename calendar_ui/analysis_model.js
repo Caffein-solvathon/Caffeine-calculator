@@ -26,3 +26,9 @@ function csv(rows){
  const quote=x=>{let s=String(x??"");if(typeof x==="string"&&/^[\s]*[=+\-@\t\r]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"'};
  return "\uFEFF"+rows.map(r=>r.map(quote).join(",")).join("\r\n");
 }
+
+// Exploratory median, not a measurement of biological sleep need.
+function kmMedian(points){return points.find(p=>p.survival<=0.5)?.hours??null}
+function sleepPlanningGoal(age,median){const lower=sleepGoal(age);return median===null?lower:Math.max(lower,Math.min(10,median))}
+// Fixed half-life scenarios; each must use its own current residual.
+function halfLifeScenarios(records,now,goalAt,bedAt,target,residualFn){return [3,5,8].map(h=>{const current=residualFn(records,now,h);return {h,current,atGoal:residualFn(records,goalAt,h),atBed:residualFn(records,bedAt,h),cross:crossing(now,current,target,h)}})}
