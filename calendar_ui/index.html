@@ -10,6 +10,7 @@ button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,inpu
 .formgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:14px}.field{display:flex;flex-direction:column;gap:5px;font-size:13px;font-weight:650}.field input,.field select{width:100%;min-width:0;border:1px solid #c5d7cd;background:#fff;color:#20322d;padding:9px;border-radius:8px;min-height:42px}.full{grid-column:1/-1}[hidden]{display:none!important}.primary{width:100%;border:0;border-radius:9px;color:white;background:#187452;padding:12px;font-weight:700;margin-top:10px}.status{min-height:20px;color:#176845;font-size:13px;margin-top:8px}.status.error{color:#a22929}
 .recordrow{display:flex;justify-content:space-between;align-items:center;gap:10px;border-bottom:1px solid #e4ece7;padding:9px 0}.recordtext{display:flex;flex-direction:column;min-width:0;overflow-wrap:anywhere}.delete,.refresh{background:#fff;border:1px solid #d2dfd7;border-radius:7px;padding:7px 10px;color:#405b4d;font-size:13px;flex-shrink:0}.result{background:#eff8f3;border-color:#d1e9db}.estimate{font-size:clamp(36px,8vw,58px);line-height:1.2;font-weight:800;color:#166b4a;letter-spacing:-.045em;font-variant-numeric:tabular-nums}.stats{display:grid;grid-template-columns:1fr 1fr;gap:12px;border-top:1px solid #d7e6dc;margin-top:15px;padding-top:12px}.stat{font-size:22px;font-weight:750}.note{font-size:12px;color:#56695e}.legend{display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;margin:8px 0;font-size:12px;color:#667970}
 @media(max-width:520px){.panel{padding:13px}.calpanel{padding:8px 3px}.calendar{gap:3px}.day{min-height:103px;padding:5px 3px;border-radius:6px;gap:3px}.day.selected{padding:4px 2px}.entry{font-size:10px;padding:3px 2px}.date{font-size:11px}.daytotal{font-size:9px}.todaytag{font-size:9px}.weekday{font-size:12px}.formgrid{gap:8px}}
+.meter{height:13px;border-radius:12px;background:#e4ece7;overflow:hidden;margin:14px 0 8px}.meter>div{height:100%;width:0;background:#187452;border-radius:12px}.subresult{padding:12px;background:#f1f7f4;border-radius:8px;margin:12px 0}.warning{background:#fff5e4;border-left:3px solid #b7791f;padding:10px;font-size:13px;color:#765019}.graph{width:100%;min-width:0}.tablewrap{overflow:auto}table{width:100%;border-collapse:collapse;font-size:13px}th,td{border-bottom:1px solid #d9e6df;text-align:left;padding:8px;white-space:nowrap}th{background:#f1f7f4}h3{font-size:17px;margin:20px 0 6px}.exports{display:flex;gap:8px;flex-wrap:wrap}details{margin-top:12px;font-size:13px}summary{cursor:pointer;font-weight:650}a{color:#176845}#deleteSleep{margin-top:8px}
 </style></head><body>
 <header><div class="eyebrow">CAFFEINE CHECK · CALENDAR</div><h1>☕ 나의 카페인 달력</h1><p class="muted">마신 날을 직접 눌러 기록하세요. 화면 이동 없이 한곳에서 관리할 수 있어요.</p></header>
 <section class="panel calpanel" aria-label="3주 달력"><h2>카페인 섭취 달력</h2><p class="muted" id="range"></p><div class="legend"><span>● 초록색 테두리: 선택 날짜</span><span>위에서부터 지지난주 · 지난주 · 이번 주</span></div><div id="calendar" class="calendar"></div></section>
@@ -24,6 +25,40 @@ button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,inpu
 <div id="status" class="status" role="status" aria-live="polite"></div>
 <p class="note">기록은 이 브라우저에만 저장됩니다. 다른 기기와 동기화되지 않으며 브라우저 데이터 삭제 시 사라질 수 있습니다.</p></section>
 <section class="panel result"><h2>지금 내 몸에 남은 카페인</h2><div class="estimate" id="estimate">—</div><p class="muted" id="asof"></p><button class="refresh" id="refresh" type="button">현재 시각으로 갱신</button><div class="stats"><div><div class="muted">오늘 총 섭취량</div><div id="daily" class="stat">—</div></div><div><div class="muted">계산에 반영된 저장 기록</div><div id="count" class="stat">—</div></div></div><p class="note">반감기 5시간, 섭취 즉시 흡수 가정의 교육용 모델입니다. 3주 달력에 표시되지 않는 이전 저장 기록도 포함합니다. 실제 측정값이나 안전·숙면을 보장하는 기준이 아닙니다.</p></section>
+<section class="panel"><h2>개인 설정</h2><p class="muted">몸무게와 연령대, 평소 취침·기상 시각을 한 번 저장하면 비교와 예측에 사용합니다.</p>
+<form id="profileForm"><div class="formgrid">
+<label class="field">몸무게 (kg)<input id="weight" type="number" min="1" max="300" step="0.1" placeholder="예: 60" required></label>
+<label class="field">연령대<select id="age" required><option value="teen">청소년 (13~18세)</option><option value="adult">성인 (19~60세)</option></select></label>
+<label class="field">평소 취침 시각<input id="planBed" type="time" required></label>
+<label class="field">평소 기상 시각<input id="planWake" type="time" required></label>
+</div><button class="primary" type="submit">개인 설정 저장</button></form><div class="status" id="profileStatus" role="status"></div>
+<p class="note">임신·수유, 질병 또는 약물 복용 등 특별한 상황에 대한 권고는 제공하지 않습니다. 설정은 현재 브라우저에만 저장합니다.</p></section>
+<section class="panel"><h2>일일 카페인 섭취량 비교</h2><p class="muted" id="comparisonDate"></p><div class="stats"><div><div class="muted">선택 날짜 총 섭취량</div><div class="stat" id="selectedTotal">—</div></div><div><div class="muted">최대 일일 섭취 권고량</div><div class="stat" id="dailyLimit">—</div></div></div><div class="meter"><div id="limitFill"></div></div><p id="limitMessage" role="status"></p><p class="note">식약처: 어린이·청소년 2.5 mg/kg, 일반 성인 400 mg. 최대 권고량은 목표량이나 안전 보장량이 아닙니다. 18세는 이 고등학생 대상 앱에서 보수적으로 청소년 기준을 적용합니다.</p></section>
+<section class="panel"><h2>취침 전 카페인 예측</h2><p class="muted">개인 설정을 저장하면 현재와 예정 취침 시각의 추정량을 계산합니다.</p>
+<div id="thresholdBody" hidden><div class="stats"><div><div class="muted">연구 참고 농도에 해당하는 잔류량</div><div class="stat" id="targetAmount">—</div></div><div><div class="muted">현재 추정 혈장 농도</div><div class="stat" id="bloodNow">—</div></div></div>
+<div class="subresult"><div class="muted">참고 농도 이하 도달 예상 시각 (추가 섭취 없음)</div><div class="stat" id="crossAt">—</div></div>
+<p id="bedPrediction"></p><div class="subresult"><p id="sleepOpportunity"></p><p id="sleepBy"></p></div>
+<h3>시간별 카페인 잔류량</h3><div class="graph" id="decayGraph"></div><p class="note">초록 실선: 잔류량 · 황색 점선: 참고량 · 파란 점선: 예정 취침. 오늘 첫 섭취부터 표시하며 오늘 기록이 없으면 최근 24시간 이내의 마지막 섭취 또는 24시간 전부터 표시합니다.</p></div>
+<p class="warning">7.3 μmol/L는 성인 수면 뇌파 연구의 참고 농도이며 청소년의 숙면 기준이 아닙니다. 예측 시각에 맞춰 취침을 늦추지 말고 충분한 수면을 확보하세요. 반감기 5시간과 분포용적 0.6 L/kg은 성인 문헌 기반 가정입니다.</p>
+<details><summary>계산 원리</summary><p>A(t) = Σ Dᵢ × 2<sup>−(t−tᵢ)/5</sup> (mg), C(t) = A(t)/(0.6 × 체중) (mg/L)</p><p>참고량 = 7.3 × 194.19 / 1000 × 0.6 × 체중 (mg). 현재량이 참고량보다 크면 경과시간 = 5 × log₂(현재량/참고량), 아니면 0시간.</p><p class="note">섭취 즉시 흡수, 일정한 반감기, 단일 구획으로 단순화합니다. 등록한 기록만 반영하며 실제 측정값이 아닙니다.</p></details></section>
+<section class="panel"><h2>수면 일지</h2><p class="muted" id="sleepDay"></p><p class="muted">달력에서 기상 날짜를 선택한 뒤 전날 밤부터의 수면을 기록하세요. 날짜당 1건이며 다시 저장하면 수정됩니다. 초기 취침/기상 시각은 예시 값입니다.</p>
+<form id="sleepForm"><div class="formgrid">
+<label class="field">취침 날짜<input id="bedDay" type="date" required></label>
+<label class="field">취침 시각<input id="actualBed" type="time" required></label>
+<label class="field">기상 시각 (선택한 날짜)<input id="actualWake" type="time" required></label>
+<label class="field">잠들기까지 걸린 시간 (분)<input id="latency" type="number" min="0" max="720" step="1" placeholder="직접 입력" required></label>
+<label class="field">밤중 깨어 있던 총 시간 (분)<input id="awake" type="number" min="0" max="720" step="1" placeholder="없으면 0" required></label>
+<label class="field">아침 피로도<select id="fatigue" required><option value="">선택</option><option value="1">1 · 매우 개운</option><option value="2">2 · 약간 피곤</option><option value="3">3 · 보통</option><option value="4">4 · 피곤</option><option value="5">5 · 매우 피곤</option></select></label>
+<label class="field full">기상 방식<select id="wakeType" required><option value="">선택</option><option value="natural">자연 기상</option><option value="forced">알람·등교 등 강제 기상</option></select></label>
+</div><button type="submit" class="primary">수면 기록 저장 / 수정</button></form><button type="button" id="deleteSleep" class="delete" hidden>이 날짜의 수면 기록 삭제</button><div id="sleepStatus" class="status" role="status"></div></section>
+<section class="panel"><h2>최근 7일 수면 분석</h2><p class="muted" id="sleepCoverage"></p><div class="stats"><div><div class="muted">평균 추정 수면시간</div><div class="stat" id="avgSleep">—</div></div><div><div class="muted">기록일 권장 하한 대비 부족 합계</div><div class="stat" id="sleepDebt">—</div></div><div><div class="muted">평균 입면 시간</div><div class="stat" id="avgLatency">—</div></div><div><div class="muted">평균 아침 피로도</div><div class="stat" id="avgFatigue">—</div></div></div>
+<p class="note">추정 수면시간 = 기상 − 취침 − 입면 소요 − 중간 각성. 청소년 8~10시간, 성인 7시간 이상 (AASM). 낮잠 미반영이며 부족 시간은 개인의 실제 필요량이 아닙니다.</p>
+<div class="tablewrap"><table><thead><tr><th>기상일</th><th>수면</th><th>입면</th><th>피로</th><th>기상 방식</th></tr></thead><tbody id="sleepRows"></tbody></table></div>
+<h3>Kaplan–Meier 자연 기상 생존분석</h3><p id="kmNote" class="muted"></p><div id="kmGraph" class="graph"></div><p class="note">자연 기상 = 사건(1), 알람 등 강제 기상 = 우측 중도절단(0). 황색 + 표시가 중도절단입니다. S(t)=Π(1−dᵢ/nᵢ). 7일 내 동일인의 반복 관측은 독립성 및 비정보성 중도절단 가정을 만족하지 않을 수 있어 탐색용으로만 해석합니다. 낮잠 및 수면 중 각성의 시점은 모형에서 반영하지 않습니다.</p>
+<details><summary>생존분석 계산표</summary><div class="tablewrap"><table><thead><tr><th>시간(h)</th><th>위험집단</th><th>사건</th><th>절단</th><th>생존확률</th></tr></thead><tbody id="kmRows"></tbody></table></div></details></section>
+<section class="panel"><h2>데이터 내려받기</h2><div class="exports"><button class="refresh" type="button" id="exportCaffeine">카페인 전체 기록 CSV</button><button class="refresh" type="button" id="exportSleep">최근 7일 수면 CSV</button><button class="refresh" type="button" id="exportKM">생존분석 CSV</button></div><p class="note">기록을 다른 기기로 자동 동기화하지 않습니다. 내려받은 파일에 개인 정보가 있을 수 있으므로 공유에 유의하세요.</p></section>
+<section class="panel"><h2>참고 문헌</h2><ul class="note"><li><a href="https://www.mfds.go.kr/brd/m_227/view.do?seq=27563" target="_blank" rel="noopener">식약처 최대 일일섭취권고량</a></li><li><a href="https://pubmed.ncbi.nlm.nih.gov/38221756/" target="_blank" rel="noopener">Baur et al. (2024), 수면 중 혈장 카페인 농도와 뇌파</a></li><li><a href="https://www.ncbi.nlm.nih.gov/books/NBK519490/" target="_blank" rel="noopener">StatPearls, Caffeine</a></li><li><a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC4877308/" target="_blank" rel="noopener">AASM 청소년 수면 권고</a> · <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC4442216/" target="_blank" rel="noopener">성인 수면 권고</a></li></ul><p class="note">교육용 앱이며 의학적 진단이나 개인별 안전한 카페인 섭취량을 판단하지 않습니다.</p></section>
+<script src="analysis_model.js"></script><script src="analysis_ui.js"></script>
 <script>
 function kstDay(ms=Date.now()){return new Date(ms+9*3600000).toISOString().slice(0,10)}
 function shiftDay(day,delta){const d=new Date(day+"T00:00:00Z");d.setUTCDate(d.getUTCDate()+delta);return d.toISOString().slice(0,10)}
@@ -35,7 +70,7 @@ function validateRecord(r){return r&&typeof r.id==="string"&&typeof r.drink==="s
  const $=id=>document.getElementById(id);
  const drinks=[["에너지음료 (250 mL)",80,"에너지음료"],["커피음료 (250 mL)",103,"커피음료"],["전문점 커피 (400 mL)",132,"커피"],["콜라 (355 mL)",35,"콜라"],["녹차 (티백 1개)",22,"녹차"],["커피믹스 (12 g)",56,"커피믹스"],["직접 입력",0,""]];
  const key="caffeine-calendar-v1:"+location.pathname;
- let records=[], persistent=true, today=kstDay(), selected=today, halfLife=5;
+ let records=[], persistent=true, today=kstDay(), selected=today, halfLife=5, analysis=null;
  const dateLabel=d=>{const [y,m,n]=d.split("-");return `${y}년 ${Number(m)}월 ${Number(n)}일`};
  const num=n=>Number(n.toFixed(1)).toLocaleString("ko-KR",{maximumFractionDigits:1});
  const currentTime=()=>new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Seoul",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date());
@@ -62,7 +97,7 @@ function validateRecord(r){return r&&typeof r.id==="string"&&typeof r.drink==="s
    for(const r of list){const item=node("div","entry");item.append(node("span","entrytime",r.time),node("span","entryname",r.drink),node("span","entrymg",num(r.qty*r.mg)+" mg"));cell.append(item)}
    if(!list.length&&!future)cell.append(node("span","empty","—"));
    if(list.length)cell.append(node("span","daytotal","합계 "+num(list.reduce((s,r)=>s+r.mg*r.qty,0))+" mg"));
-   cell.addEventListener("click",()=>{selected=d;$("time").value=d===today?currentTime():"12:00";drawCalendar();drawEditor();resize()});
+   cell.addEventListener("click",()=>{selected=d;$("time").value=d===today?currentTime():"12:00";drawCalendar();drawEditor();analysis?.update();resize()});
    grid.append(cell);
   }
   const ds=calendarDays(today);$("range").textContent=dateLabel(ds[0])+" ~ "+dateLabel(ds[20])+" · 최근 3주";
@@ -83,6 +118,7 @@ function validateRecord(r){return r&&typeof r.id==="string"&&typeof r.drink==="s
   $("asof").textContent="한국 시간 "+dateLabel(today)+" "+currentTime()+" 기준 · 30초마다 갱신";
   $("daily").textContent=num(onDay(today).filter(r=>timestamp(r.day,r.time)<=now).reduce((s,r)=>s+r.qty*r.mg,0))+" mg";
   $("count").textContent=records.filter(r=>timestamp(r.day,r.time)<=now).length+"건";
+  analysis?.update();
  }
  function render(){drawCalendar();drawEditor();updateEstimate();resize()}
  for(const [i,d] of drinks.entries()){const opt=node("option","",d[0]);opt.value=String(i);$("drink").append(opt)}
@@ -97,6 +133,7 @@ function validateRecord(r){return r&&typeof r.id==="string"&&typeof r.drink==="s
  });
  $("refresh").onclick=updateEstimate;
  window.addEventListener("message",e=>{if(e.source===parent&&e.data?.type==="streamlit:render"){const h=Number(e.data.args?.half_life);if(Number.isFinite(h)&&h>0)halfLife=h;updateEstimate();resize()}});
+ analysis=mountAnalysis({$,getRecords:()=>records,getSelected:()=>selected,getHalf:()=>halfLife,resize});
  send("streamlit:componentReady",{apiVersion:1});
  render();setInterval(updateEstimate,30000);
  if(typeof ResizeObserver!=="undefined")new ResizeObserver(resize).observe(document.body);
