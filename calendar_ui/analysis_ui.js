@@ -105,7 +105,8 @@ function mountAnalysis(ctx){
   const bed=timestamp(profile.bed<profile.wake?kstDay(wake):shiftDay(kstDay(wake),-1),profile.bed);
   const goalBed=wake-Math.round(goal*60)*60000;
   const scenarios=halfLifeScenarios(records,now,goalBed,bed,target,residual),base=scenarios[1];
-  renderPersonal(estimatePersonal(),records,now,goalBed,target);
+  const personal=estimatePersonal();renderPersonal(personal,records,now,goalBed,target);
+  const displayed=personal.accepted?[...scenarios,{h:personal.h,current:residual(records,now,personal.h),atGoal:residual(records,goalBed,personal.h),atBed:residual(records,bed,personal.h),cross:crossing(now,residual(records,now,personal.h),target,personal.h),personal:true}]:scenarios;
   $("targetAmount").textContent=n(target,2)+" mg";$("bloodNow").textContent=n(base.current/vd,3)+" mg/L (5시간)";$("crossAt").textContent=base.current<=target?"현재 이미 참고값 이하 (5시간)":fmt(base.cross)+" (5시간)";
   $("bedPrediction").textContent=fmt(bed)+" 예정 취침 · "+n(base.atBed,2)+" mg / "+n(base.atBed/vd,3)+" mg/L (5시간) · "+(base.atBed>target?"참고값 초과":"참고값 이하 (숙면 보장 아님)")+(bed<now?" · 이미 지난 시각의 기록 기반 추정":"");
   const lower=sleepGoal(profile.age);
@@ -118,20 +119,20 @@ function mountAnalysis(ctx){
   $("planningBed").textContent=fmt(goalBed);
   $("planningTiming").textContent=goalBed<now?"목표 시각이 이미 지났습니다. 아래는 해당 시각까지의 기록으로 계산한 과거 추정입니다. 분해를 기다려 더 늦게 자지 마세요.":"목표 시각까지 추가 섭취가 없다고 가정합니다. 실제 수면시간 확보에는 입면 소요 등을 별도로 고려하세요.";
   const tbody=$("scenarioRows");tbody.replaceChildren();
-  for(const s of scenarios){const tr=el("tr");for(const v of [s.h+"시간"+(s.h===5?" (기본)":""),n(s.current,2)+" mg",n(s.atGoal,2)+" mg",n(s.atBed,2)+" mg",s.current<=target?"현재 참고값 이하":fmt(s.cross)])tr.append(el("td",v));tbody.append(tr)}
+  for(const s of displayed){const tr=el("tr");for(const v of [s.h+"시간"+(s.personal?" (개인화 적합값)":s.h===5?" (기본)":""),n(s.current,2)+" mg",n(s.atGoal,2)+" mg",n(s.atBed,2)+" mg",s.current<=target?"현재 참고값 이하":fmt(s.cross)])tr.append(el("td",v));tbody.append(tr)}
   if(!$("calculationSteps").hidden)renderCalculation({now,records,median,goal,wake,goalBed,vd,target,scenarios,base});
   const above=scenarios.filter(s=>s.atGoal>target).length;
   $("scenarioMessage").textContent=(goalBed<now?"이미 지난 목표 취침 시각: ":"목표 취침 시각 예측: ")+(above===0?"세 모델 모두 연구 참고량 이하입니다. 숙면을 보장하지 않습니다.":above===3?"세 모델 모두 연구 참고량을 초과합니다.":"반감기 가정에 따라 참고량 초과 여부가 달라집니다.")+" 카페인 분해를 기다려 취침을 늦추지 마세요. 추가 섭취를 피하고 수면 기회를 확보하세요.";
   const todays=records.filter(r=>r.day===kstDay(now));
   let start=todays.length?Math.min(...todays.map(r=>timestamp(r.day,r.time))):records.length?Math.max(now-24*3600000,Math.max(...records.map(r=>timestamp(r.day,r.time)))):now;
   start=Math.min(start,goalBed,bed,now);
-  const stop=Math.max(...scenarios.map(s=>s.cross),bed,goalBed,now+60000),stamps=new Set([start,now,bed,goalBed,stop,...scenarios.map(s=>s.cross)]);
+  const stop=Math.max(...displayed.map(s=>s.cross),bed,goalBed,now+60000),stamps=new Set([start,now,bed,goalBed,stop,...displayed.map(s=>s.cross)]);
   for(let i=0;i<=160;i++)stamps.add(start+(stop-start)*i/160);
   for(const r of records){const at=timestamp(r.day,r.time);if(at>=start&&at<=stop){stamps.add(at);if(at>start)stamps.add(at-1)}}
   const times=[...stamps].filter(t=>t>=start&&t<=stop).sort((a,b)=>a-b);
-  const series=scenarios.map((s,i)=>({h:s.h,color:["#18869a","#187452","#8656b0"][i],points:times.map(t=>({x:t,y:residual(records,t,s.h)}))}));
+  const series=displayed.map((s,i)=>({h:s.h,color:["#18869a","#187452","#8656b0","#b7791f"][i],points:times.map(t=>({x:t,y:residual(records,t,s.h)}))}));
   const ymax=series.reduce((m,s)=>s.points.reduce((a,p)=>Math.max(a,p.y),m),Math.max(target,1))*1.1;
-  svgChart("decayGraph",series[1].points,{series:[series[0],series[2]],min:start,max:stop,ymax,threshold:target,marker:goalBed,extraMarker:bed,xFmt:fmt,yFmt:y=>n(y,0),xLabel:"한국 시간 (섭취 기록 → 예측)",yLabel:"예상 카페인 잔류량 (mg)",label:"반감기 3, 5, 8시간의 카페인 잔류량과 목표 취침 시각 비교"});
+  svgChart("decayGraph",series[1].points,{series:series.filter((_,i)=>i!==1),min:start,max:stop,ymax,threshold:target,marker:goalBed,extraMarker:bed,xFmt:fmt,yFmt:y=>n(y,0),xLabel:"한국 시간 (섭취 기록 → 예측)",yLabel:"예상 카페인 잔류량 (mg)",label:"기본 반감기 시나리오 및 검증 통과 시 개인화 적합 모델의 잔류량 비교"});
  }
  // The sleep date is independent of the caffeine calendar date after initialization.
  function fillSleep(day=getSelected(),preserveDraft=false){
