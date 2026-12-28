@@ -12,9 +12,20 @@ streamlit run app.py
 python -m unittest -v
 ```
 
-Streamlit Community Cloud(https://share.streamlit.io/)에서 저장소 `bsw0622/Caffeine-calculator`, 브랜치 `main`, 실행 파일 `app.py`를 지정한다. 기존 달력 배포의 `calendar_app.py`도 동일한 통합 앱을 실행한다. 이전 4화면은 `streamlit run legacy_app.py`로 실행 가능하다.
+Streamlit Community Cloud(https://share.streamlit.io/)에서 저장소 `Caffein-solvathon/Caffeine-calculator`, 브랜치 `main`, 실행 파일 `app.py`를 지정한다. 기존 달력 배포의 `calendar_app.py`도 동일한 통합 앱을 실행한다. 이전 4화면은 `streamlit run legacy_app.py`로 실행 가능하다.
 
 ## 화면과 기능
+
+### 4페이지 이동 방식
+
+1. 달력에서 날짜를 선택하고 음료를 각각 추가한 뒤 몸무게를 입력하고 확인한다. 청소년 기본 연령대 및 예시 취침·기상 시각은 수정 가능하다.
+2. 카페인 섭취량 계산 / 취침시간 계산 중 선택한다. 입력 화면으로 돌아갈 수 있다.
+3. 선택 날짜 음료별 함량×수량, 총섭취량, 최대 일일 권고량 및 비율·초과 여부를 확인한다. 기능 선택으로 돌아간다.
+4. 모든 저장 섭취 기록을 기준으로 현재 잔류량, 참고 농도 도달 예상 시각, 예정 취침 시각의 추정량 및 그래프를 확인한다. 기존 수면 일지·7일 수면 분석·Kaplan–Meier·CSV는 접이식 메뉴에서 이용한다. 기능 선택으로 돌아간다.
+
+개편 계획: [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md). 페이지 전환 시 기존 달력 및 저장 키를 유지한다.
+
+### 세부 기능
 
 - 3주 달력 (지지난주 → 지난주 → 이번 주), 날짜 칸을 직접 클릭해 음료와 수면 기록 입력.
 - 날짜별 음료명·시각·총 mg, 수량·제품 표시 함량, 기록 삭제. 미래 실제 섭취는 입력 불가.
