@@ -148,6 +148,7 @@ function mountAnalysis(ctx){
   const now=Date.now(),records=getRecords().filter(r=>timestamp(r.day,r.time)<=now),selected=getSelected(),daily=sum(records.filter(r=>r.day===selected),r=>r.qty*r.mg);
   renderDashboard(now,records);
   $("selectedTotal").textContent=n(daily)+" mg";$("comparisonDate").textContent=selected+" 섭취 기록";
+  $("personalPanel").hidden=!profile;$("personalProfileNote").hidden=!!profile;
   if(!profile){$("dailyLimit").textContent="—";$("limitMessage").textContent="몸무게와 연령대를 저장하면 최대 권고량을 비교합니다.";$("limitFill").style.width="0%";$("thresholdBody").hidden=true;return}
   const limit=intakeLimit(profile.weight,profile.age),ratio=daily/limit*100;
   $("dailyLimit").textContent=n(limit)+" mg";$("limitFill").style.width=Math.min(100,ratio)+"%";$("limitFill").style.background=ratio>=100?"#b43737":"#187452";
