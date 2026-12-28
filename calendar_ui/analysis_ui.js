@@ -15,6 +15,7 @@ function mountAnalysis(ctx){
  const hours=r=>duration(timestamp(r.bedDay,r.bed),timestamp(r.day,r.wake),0,0);
  const sum=(arr,fn)=>arr.reduce((a,b)=>a+fn(b),0);
  function week(){const today=kstDay();return sleeps.filter(r=>r.day>=shiftDay(today,-6)&&r.day<=today).sort((a,b)=>a.day.localeCompare(b.day))}
+ function sleepPoints(){return km(week().map(r=>({hours:hours(r),natural:r.natural})))}
  function el(tag,text){const e=document.createElement(tag);if(text!==undefined)e.textContent=text;return e}
  function svgChart(id,points,opts){
   const host=$(id);host.replaceChildren();if(!points.length)return;
@@ -29,8 +30,10 @@ function mountAnalysis(ctx){
   add("text",{x:left,y:12,"font-size":11,fill:"#50675b"},opts.yLabel);add("text",{x:(left+right)/2,y:247,"text-anchor":"middle","font-size":11,fill:"#50675b"},opts.xLabel);
   if(opts.threshold!==undefined){const y=Y(opts.threshold);add("line",{x1:left,x2:right,y1:y,y2:y,stroke:"#b7791f","stroke-dasharray":"6 4","stroke-width":2})}
   if(opts.marker!==undefined&&opts.marker>=min&&opts.marker<=max){const x=X(opts.marker);add("line",{x1:x,x2:x,y1:top,y2:bottom,stroke:"#6380ac","stroke-dasharray":"4 4"})}
-  let path="";for(let i=0;i<points.length;i++){const p=points[i];if(i===0)path=`M${X(p.x)} ${Y(p.y)}`;else if(opts.step)path+=`H${X(p.x)}V${Y(p.y)}`;else path+=`L${X(p.x)} ${Y(p.y)}`}
-  add("path",{d:path,fill:"none",stroke:"#187452","stroke-width":2.5});
+  if(opts.extraMarker!==undefined&&opts.extraMarker>=min&&opts.extraMarker<=max){const x=X(opts.extraMarker);add("line",{x1:x,x2:x,y1:top,y2:bottom,stroke:"#89948e","stroke-dasharray":"3 5"})}
+  function curve(ps,color,step=false){let path="";for(let i=0;i<ps.length;i++){const p=ps[i];if(i===0)path=`M${X(p.x)} ${Y(p.y)}`;else if(step)path+=`H${X(p.x)}V${Y(p.y)}`;else path+=`L${X(p.x)} ${Y(p.y)}`}add("path",{d:path,fill:"none",stroke:color,"stroke-width":2.5})}
+  curve(points,"#187452",opts.step);
+  for(const series of opts.series||[])curve(series.points,series.color);
   if(points.length===1)add("circle",{cx:X(points[0].x),cy:Y(points[0].y),r:4,fill:"#187452"});
   if(opts.step)for(const p of points.filter(p=>p.censored)){const x=X(p.x),y=Y(p.y);add("path",{d:`M${x-4} ${y}h8 M${x} ${y-4}v8`,stroke:"#b7791f","stroke-width":2})}
   host.append(svg);
@@ -43,20 +46,37 @@ function mountAnalysis(ctx){
   $("dailyLimit").textContent=n(limit)+" mg";$("limitFill").style.width=Math.min(100,ratio)+"%";$("limitFill").style.background=ratio>=100?"#b43737":"#187452";
   $("limitMessage").textContent=n(ratio)+"% · "+(daily>limit?"최대 권고량 "+n(daily-limit)+" mg 초과. 추가 섭취를 피하세요.":daily===limit?"최대 권고량 도달. 추가 섭취를 피하세요.":"최대 권고량 미만 (안전 보장 아님)");
   $("thresholdBody").hidden=false;
-  const half=getHalf(),target=referenceAmount(profile.weight),amount=residual(records,now,half),end=crossing(now,amount,target,half),vd=.6*profile.weight;
-  let bed=timestamp(kstDay(now),profile.bed);if(bed<now)bed=timestamp(shiftDay(kstDay(now),1),profile.bed);
-  let wake=timestamp(kstDay(bed),profile.wake);if(wake<=bed)wake=timestamp(shiftDay(kstDay(bed),1),profile.wake);
-  const atBed=residual(records,bed,half),goal=sleepGoal(profile.age);
-  $("targetAmount").textContent=n(target,2)+" mg";$("bloodNow").textContent=n(amount/vd,3)+" mg/L";$("crossAt").textContent=amount<=target?"현재 이미 참고값 이하":fmt(end);
-  $("bedPrediction").textContent=fmt(bed)+" 예정 취침 · "+n(atBed,2)+" mg / "+n(atBed/vd,3)+" mg/L · "+(atBed>target?"참고값 초과":"참고값 이하 (숙면 보장 아님)");
-  $("sleepOpportunity").textContent="예정 취침~기상 "+n((wake-bed)/3600000,2)+"시간 · 권장 "+(profile.age==="teen"?"8~10":"7시간 이상")+(profile.age==="teen"?"시간":"")+" · "+((wake-bed)/3600000<goal?"수면 기회가 권장 하한보다 짧습니다.":"수면 기회는 권장 하한 이상입니다. 실제 수면시간과는 다릅니다.");
-  $("sleepBy").textContent="권장 하한을 확보하기 위한 입면 목표(기상 − "+goal+"시간): "+fmt(wake-goal*3600000)+". 입면에 걸리는 시간은 별도로 고려하세요.";
+  const half=5,target=referenceAmount(profile.weight),vd=.6*profile.weight;
+  const data=week(),median=kmMedian(sleepPoints()),goal=sleepPlanningGoal(profile.age,median);
+  let wake=timestamp(kstDay(now),profile.wake);if(wake<=now)wake=timestamp(shiftDay(kstDay(now),1),profile.wake);
+  const bed=timestamp(profile.bed<profile.wake?kstDay(wake):shiftDay(kstDay(wake),-1),profile.bed);
+  const goalBed=wake-Math.round(goal*60)*60000;
+  const scenarios=halfLifeScenarios(records,now,goalBed,bed,target,residual),base=scenarios[1];
+  $("targetAmount").textContent=n(target,2)+" mg";$("bloodNow").textContent=n(base.current/vd,3)+" mg/L (5시간)";$("crossAt").textContent=base.current<=target?"현재 이미 참고값 이하 (5시간)":fmt(base.cross)+" (5시간)";
+  $("bedPrediction").textContent=fmt(bed)+" 예정 취침 · "+n(base.atBed,2)+" mg / "+n(base.atBed/vd,3)+" mg/L (5시간) · "+(base.atBed>target?"참고값 초과":"참고값 이하 (숙면 보장 아님)")+(bed<now?" · 이미 지난 시각의 기록 기반 추정":"");
+  const lower=sleepGoal(profile.age);
+  $("sleepOpportunity").textContent="예정 취침~기상 "+n((wake-bed)/3600000,2)+"시간 · 권장 "+(profile.age==="teen"?"8~10시간":"7시간 이상")+" · "+((wake-bed)/3600000<lower?"수면 기회가 권장 하한보다 짧습니다.":"수면 기회는 권장 하한 이상입니다. 실제 수면시간과는 다릅니다.");
+  $("sleepBy").textContent="권장 하한 기준 취침 목표: "+fmt(wake-lower*3600000)+". 잠들기까지 걸리는 시간은 별도로 고려하세요.";
+  $("planningMedian").textContent=median===null?"추정 불가":n(median,2)+"시간";
+  const events=data.filter(r=>r.natural).length;
+  $("planningBasis").textContent=data.length+"일 기록 · 자연 기상 "+events+"건. "+(median===null?"중앙값을 추정할 수 없어 일반 권장 하한을 적용합니다.":"중앙값을 탐색용으로 참고합니다. "+(median!==goal?"권장 하한과 앱의 10시간 계획 상한을 적용했습니다. ":"")+"개인에게 필요한 수면시간을 측정한 값은 아닙니다.")+(data.length<7?" 기록이 적어 불확실성이 큽니다.":" 소표본으로 불확실성이 큽니다.");
+  $("planningHours").textContent=n(goal,2)+"시간";$("planningWake").textContent=fmt(wake);
+  $("planningBed").textContent=fmt(goalBed);
+  $("planningTiming").textContent=goalBed<now?"목표 시각이 이미 지났습니다. 아래는 해당 시각까지의 기록으로 계산한 과거 추정입니다. 분해를 기다려 더 늦게 자지 마세요.":"목표 시각까지 추가 섭취가 없다고 가정합니다. 실제 수면시간 확보에는 입면 소요 등을 별도로 고려하세요.";
+  const tbody=$("scenarioRows");tbody.replaceChildren();
+  for(const s of scenarios){const tr=el("tr");for(const v of [s.h+"시간"+(s.h===5?" (기본)":""),n(s.current,2)+" mg",n(s.atGoal,2)+" mg",n(s.atBed,2)+" mg",s.current<=target?"현재 참고값 이하":fmt(s.cross)])tr.append(el("td",v));tbody.append(tr)}
+  const above=scenarios.filter(s=>s.atGoal>target).length;
+  $("scenarioMessage").textContent=(goalBed<now?"이미 지난 목표 취침 시각: ":"목표 취침 시각 예측: ")+(above===0?"세 모델 모두 연구 참고량 이하입니다. 숙면을 보장하지 않습니다.":above===3?"세 모델 모두 연구 참고량을 초과합니다.":"반감기 가정에 따라 참고량 초과 여부가 달라집니다.")+" 카페인 분해를 기다려 취침을 늦추지 마세요. 추가 섭취를 피하고 수면 기회를 확보하세요.";
   const todays=records.filter(r=>r.day===kstDay(now));
   let start=todays.length?Math.min(...todays.map(r=>timestamp(r.day,r.time))):records.length?Math.max(now-24*3600000,Math.max(...records.map(r=>timestamp(r.day,r.time)))):now;
-  let stop=Math.max(end,bed,now+60000);const stamps=new Set([start,now,end,bed,stop]);for(let i=0;i<=160;i++)stamps.add(start+(stop-start)*i/160);
+  start=Math.min(start,goalBed,bed,now);
+  const stop=Math.max(...scenarios.map(s=>s.cross),bed,goalBed,now+60000),stamps=new Set([start,now,bed,goalBed,stop,...scenarios.map(s=>s.cross)]);
+  for(let i=0;i<=160;i++)stamps.add(start+(stop-start)*i/160);
   for(const r of records){const at=timestamp(r.day,r.time);if(at>=start&&at<=stop){stamps.add(at);if(at>start)stamps.add(at-1)}}
-  const points=[...stamps].filter(t=>t>=start&&t<=stop).sort((a,b)=>a-b).map(t=>({x:t,y:residual(records,t,half)}));
-  svgChart("decayGraph",points,{min:start,max:stop,ymax:Math.max(target,...points.map(p=>p.y),1)*1.1,threshold:target,marker:bed,xFmt:fmt,yFmt:y=>n(y,0),xLabel:"한국 시간 (섭취 기록 → 예측)",yLabel:"예상 카페인 잔류량 (mg)",label:"시간에 따른 잔류량과 참고 기준량 그래프"});
+  const times=[...stamps].filter(t=>t>=start&&t<=stop).sort((a,b)=>a-b);
+  const series=scenarios.map((s,i)=>({h:s.h,color:["#18869a","#187452","#8656b0"][i],points:times.map(t=>({x:t,y:residual(records,t,s.h)}))}));
+  const ymax=series.reduce((m,s)=>s.points.reduce((a,p)=>Math.max(a,p.y),m),Math.max(target,1))*1.1;
+  svgChart("decayGraph",series[1].points,{series:[series[0],series[2]],min:start,max:stop,ymax,threshold:target,marker:goalBed,extraMarker:bed,xFmt:fmt,yFmt:y=>n(y,0),xLabel:"한국 시간 (섭취 기록 → 예측)",yLabel:"예상 카페인 잔류량 (mg)",label:"반감기 3, 5, 8시간의 카페인 잔류량과 목표 취침 시각 비교"});
  }
  // The sleep date is independent of the caffeine calendar date after initialization.
  function fillSleep(day=getSelected(),preserveDraft=false){
@@ -81,9 +101,10 @@ function mountAnalysis(ctx){
   $("sleepCoverage").textContent=shiftDay(kstDay(),-6)+" ~ "+kstDay()+" · "+data.length+"/7일 기록 · 미기록은 제외";
   $("avgSleep").textContent=display(mean(hours)," h");$("sleepDebt").textContent=goal!==null&&data.length?display(sum(data,r=>Math.max(0,goal-hours(r)))," h"):"—";
   const list=$("sleepRows");list.replaceChildren();for(const r of data){const tr=el("tr");for(const v of [r.day,n(hours(r),2)+" h",r.natural?"자연":"강제 (중도절단)"])tr.append(el("td",v));list.append(tr)}
-  const points=km(data.map(r=>({hours:hours(r),natural:r.natural})));
+  const points=sleepPoints(),median=kmMedian(points);
+  $("kmMedianValue").textContent=median===null?"추정 불가":n(median,2)+"시간";
   const events=data.filter(r=>r.natural).length;
-  $("kmNote").textContent=data.length?"자연 기상 "+events+"건 · 강제 기상 "+(data.length-events)+"건. "+(events===0?"자연 기상 사건이 없어 감소 시점이나 중앙값을 추정할 수 없습니다.":"7일의 탐색적 결과이며 개인의 필요 수면량을 판정할 수 없습니다."):"수면 기록을 저장하면 그래프가 표시됩니다.";
+  $("kmNote").textContent=data.length?"자연 기상 "+events+"건 · 강제 기상 "+(data.length-events)+"건. "+(median===null?"생존확률이 50% 이하에 도달하지 않아 중앙값을 추정할 수 없습니다.":"7일의 탐색적 결과이며 개인의 필요 수면량을 판정할 수 없습니다."):"수면 기록을 저장하면 그래프가 표시됩니다.";
   svgChart("kmGraph",data.length?points.map(p=>({x:p.hours,y:p.survival,censored:p.censored})):[],{min:0,max:Math.max(8,...points.map(p=>p.hours)),ymax:1,step:true,xFmt:x=>n(x,1)+"h",yFmt:y=>n(y*100,0)+"%",xLabel:"취침~기상 시간 (h)",yLabel:"아직 자연 기상하지 않을 추정 확률",label:"Kaplan-Meier 자연 기상까지의 수면 지속 확률"});
   const tbody=$("kmRows");tbody.replaceChildren();for(const p of points.slice(1)){const tr=el("tr");for(const v of [n(p.hours,2),p.risk,p.events,p.censored,n(p.survival*100,1)+"%"])tr.append(el("td",v))}
  }
