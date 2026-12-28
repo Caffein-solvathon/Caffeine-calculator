@@ -43,3 +43,21 @@ https://share.streamlit.io/ 에서 GitHub 연결 후 저장소 bsw0622/Caffeine-
 7일 수면 기록, Kaplan–Meier 분석, CSV 저장은 이번 4화면 버전의 범위 밖이며 후속 구현 대상이다.
 # 병합 전 레포지터리 기록
 https://github.com/Jia-Tan-ge-rin/skjafsfJuhVAIwul
+
+
+## 새 버전: 3주 카페인 달력
+
+기존 `app.py`는 그대로 보존한다. 새 버전 실행:
+
+```bash
+streamlit run calendar_app.py
+```
+
+Streamlit Community Cloud에서 main file path를 `calendar_app.py`로 지정한다.
+- `calendar_ui/index.html`: 이번 주부터 2주 전까지 총 21일, 월~일 달력 격자 자체를 클릭해 날짜 선택. 날짜 칸 안에 시간·음료명·총 mg을 표시한다.
+- 선택된 날짜의 입력·삭제와 현재 잔류량을 동일 화면에서 처리한다. 미래 시각은 입력할 수 없다.
+- localStorage로 같은 브라우저/앱 주소의 기록을 보존한다. 서버 DB, 계정 및 기기 간 동기화는 없다. 브라우저 데이터 삭제 시 기록이 사라질 수 있다.
+- 달력에 표시되지 않는 과거 저장 기록도 잔류량에 포함하며 30초마다 자동 갱신한다. 한국 시간 기준이다.
+- 반감기 5시간 모델의 파라미터를 기존 Python 모듈에서 전달하고, 저장 데이터를 외부로 보내지 않도록 브라우저 JavaScript에서 지수감소식을 계산한다.
+- 기본 음료 함량은 예시 값. 실제 제품 표시로 수정한다. 모델 결과는 실측값이 아니다.
+- 현재 버전에는 체중별 권고량, 취침시간, 수면 기록 분석을 추가하지 않았다.
