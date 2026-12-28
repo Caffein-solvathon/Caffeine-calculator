@@ -1,7 +1,7 @@
 /* Independent model functions: no DOM or storage. */
 function referenceAmount(weight,vd=.6,target=7.3*194.19/1000){return weight*vd*target}
 
-function intakeLimit(weight,age){return age==="teen"?weight*2.5:400}
+function intakeLimit(weight,age){if(!Number.isFinite(weight)||weight<1||weight>300||!["teen","adult"].includes(age))throw new RangeError("invalid profile");return age==="teen"?weight*2.5:400}
 
 function sleepGoal(age){return age==="teen"?8:7}
 
@@ -29,7 +29,7 @@ function csv(rows){
 
 // Exploratory median, not a measurement of biological sleep need.
 function kmMedian(points){return points.find(p=>p.survival<=0.5)?.hours??null}
-function sleepPlanningGoal(age,median){const lower=sleepGoal(age);return median===null?lower:Math.max(lower,Math.min(10,median))}
+function sleepPlanningGoal(age,median){return sleepGoal(age)} // KM is displayed separately, not a prescriptive sleep target.
 // Fixed half-life scenarios; each must use its own current residual.
 function halfLifeScenarios(records,now,goalAt,bedAt,target,residualFn){return [3,5,8].map(h=>{const current=residualFn(records,now,h);return {h,current,atGoal:residualFn(records,goalAt,h),atBed:residualFn(records,bedAt,h),cross:crossing(now,current,target,h)}})}
 
@@ -62,4 +62,24 @@ function personalHalfLifeFit(samples){
  if(width>2||Math.abs(final.h-chosen.h)>1)return fail("오차 곡선이 평탄하거나 기간에 따라 추정값이 불안정합니다.");
  if(e5<.1||e>e5*.9||e>=constant)return fail("시간순 검증에서 5시간 모델 대비 10% 이상 오차 개선 및 상수 모델 개선을 확인하지 못했습니다.");
  return {...info,accepted:true,h:final.h,reason:"시간순 검증과 안정성 기준 통과"};
+}
+
+// Isolated hypothetical comparison. Times are minutes relative to a shared day.
+function compareHypothetical({weight,age,oldMg,newMg,oldAt,newAt,bedAt,half}){
+ const limit=intakeLimit(weight,age);
+ if(![3,5,8].includes(half)||![oldMg,newMg].every(v=>Number.isFinite(v)&&v>=0&&v<=1000)||![oldAt,newAt,bedAt].every(v=>Number.isFinite(v)&&v>=0&&v<2880)||oldAt>bedAt||newAt>bedAt)throw new RangeError("invalid scenario");
+ const before=oldMg*2**(-(bedAt-oldAt)/60/half),after=newMg*2**(-(bedAt-newAt)/60/half);
+ return {before,after,change:before-after,percent:before>0?(before-after)/before*100:null,oldRatio:oldMg/limit*100,newRatio:newMg/limit*100,limit};
+}
+function pearsonPairs(points){
+ if(points.length<3)return null;
+ const mean=k=>points.reduce((s,p)=>s+p[k],0)/points.length,x=mean("x"),y=mean("y");
+ let xx=0,yy=0,xy=0;for(const p of points){const a=p.x-x,b=p.y-y;xx+=a*a;yy+=b*b;xy+=a*b}
+ return xx>1e-12&&yy>1e-12?Math.max(-1,Math.min(1,xy/Math.sqrt(xx*yy))):null;
+}
+function weeklySummary(days,records,sleeps,weight,age,dayStatus){
+ const limit=weight==null?null:intakeLimit(weight,age);
+ const daily=days.map(day=>{const items=records.filter(r=>r.day===day),total=items.reduce((s,r)=>s+r.mg*r.qty,0),confirmed=dayStatus(day)!=="unknown";return {day,total,confirmed,known:items.length>0||confirmed}});
+ const intervals=sleeps.map(r=>r.hours);
+ return {daily,limit,over:limit===null?null:daily.filter(d=>d.total>limit).length,confirmed:daily.filter(d=>d.confirmed).length,average:intervals.length?intervals.reduce((a,b)=>a+b,0)/intervals.length:null,sleepCount:intervals.length};
 }

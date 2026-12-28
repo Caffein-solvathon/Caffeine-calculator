@@ -41,7 +41,7 @@ function mountAnalysis(ctx){
  function renderCalculation({now,records,median,goal,wake,goalBed,vd,target,scenarios,base}){
   $("calcAsOf").textContent=fmt(now)+" 기준 · 저장된 실제 섭취 기록 "+records.length+"건 · 한국 시간";
   const lower=sleepGoal(profile.age);
-  $("calcSleep").textContent=median===null?"자연 기상 중앙값을 구할 수 없어 일반 권장 하한 "+n(lower,2)+"시간을 사용합니다.":"Kaplan–Meier 생존확률이 처음 50% 이하가 되는 시간 = "+n(median,2)+"시간. 계획 시간 = max("+n(lower,2)+", min(10, "+n(median,2)+")) = "+n(goal,2)+"시간.";
+  $("calcSleep").textContent="일반 권장 하한 "+n(lower,2)+"시간을 목표 간격으로 사용합니다. KM 중앙값 "+(median===null?"추정 불가":n(median,2)+"시간")+"는 탐색 지표로만 별도 표시하며 목표 시각 계산에 넣지 않습니다.";
   $("calcBed").textContent="다음 예정 기상 "+fmt(wake)+" − 목표 "+n(goal,2)+"시간 ("+Math.round(goal*60)+"분) = "+fmt(goalBed)+" 목표 취침.";
   $("calcVolume").textContent="겉보기 분포용적 Vd = 0.6 L/kg × "+n(profile.weight,3)+" kg = "+n(vd,3)+" L. 이는 실제 혈액량이 아닌 약동학적 모델의 분포용적입니다.";
   $("calcConversion").textContent="연구 참고 농도 = 7.3 μmol/L × 194.19 g/mol ÷ 1,000 = 1.417587 mg/L.";
@@ -74,14 +74,58 @@ function mountAnalysis(ctx){
   if(status==="unknown")delete completed[day];else completed[day]={status,signature:signature(day)};
   const ok=save();notice("completeNote",ok?"기록 상태 저장 완료. 음료 수정 시 확인 상태가 초기화됩니다.":"현재 화면에만 저장됩니다.",!ok);update();ctx.refreshCalendar?.();
  });
- function estimatePersonal(){
-  const key=JSON.stringify([sleeps,completed,getRecords(),kstDay()]);if(key===fitKey&&fitCache)return fitCache;fitKey=key;
+ function eligibleSamples(){
   const drinks=getRecords(),min=shiftDay(kstDay(),-89);
   const samples=sleeps.filter(r=>r.day>=min&&Number.isInteger(r.latency)&&r.latency>=0&&r.latency<=240&&r.latency<=hours(r)*60&&r.factors==="none"&&[0,1,2,3].every(i=>dayStatus(shiftDay(r.bedDay,-i))!=="unknown")).map(r=>{
    const bed=timestamp(r.bedDay,r.bed);return {day:r.day,latency:r.latency,doses:drinks.map(d=>({mg:d.qty*d.mg,lagHours:(bed-timestamp(d.day,d.time))/3600000})).filter(d=>d.lagHours>=0&&d.mg>0)};
   });
-  fitCache=personalHalfLifeFit(samples);return fitCache;
+  return samples;
  }
+ function estimatePersonal(){
+  const key=JSON.stringify([sleeps,completed,getRecords(),kstDay()]);if(key===fitKey&&fitCache)return fitCache;fitKey=key;
+  fitCache=personalHalfLifeFit(eligibleSamples());return fitCache;
+ }
+ function renderRelation(){
+  const points=eligibleSamples().map(r=>({x:r.doses.reduce((s,d)=>s+d.mg*2**(-d.lagHours/5),0),y:r.latency})),r=pearsonPairs(points);
+  $("relationStats").textContent="유효 기록 "+points.length+"일 · Pearson r "+(r===null?"추정 불가 (3개 이상 및 변동 필요)":n(r,3))+". 표본이 작고 반복 관측이므로 탐색용입니다.";
+  const host=$("relationGraph");host.replaceChildren();if(!points.length)return;
+  const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");svg.setAttribute("viewBox","0 0 700 260");svg.setAttribute("role","img");svg.setAttribute("aria-label","취침 시 잔류량과 입면시간 산점도");svg.style.width="100%";
+  const mx=Math.max(1,...points.map(p=>p.x))*1.1,my=Math.max(1,...points.map(p=>p.y))*1.1;
+  function add(tag,attrs,label){const e=document.createElementNS(svg.namespaceURI,tag);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,String(v));if(label!==undefined)e.textContent=label;svg.append(e)}
+  add("path",{d:"M58 20V210H680",fill:"none",stroke:"#81968a"});
+  for(let i=0;i<=4;i++){const x=58+622*i/4,y=210-190*i/4;add("line",{x1:58,x2:680,y1:y,y2:y,stroke:"#dce7ee"});add("text",{x:52,y:y+4,"text-anchor":"end","font-size":11,fill:"#50675b"},n(my*i/4,1));add("text",{x,y:225,"text-anchor":"middle","font-size":11,fill:"#50675b"},n(mx*i/4,1))}
+  for(const p of points)add("circle",{cx:58+622*p.x/mx,cy:210-190*p.y/my,r:4,fill:"#327b9b","fill-opacity":.65});
+  add("text",{x:58,y:13,"font-size":11,fill:"#50675b"},"입면시간 (분)");add("text",{x:365,y:250,"text-anchor":"middle","font-size":11,fill:"#50675b"},"취침 시 추정 잔류량 (mg, 5h)");host.append(svg);
+ }
+ function renderDashboard(now,records){
+  const today=kstDay(now),days=Array.from({length:7},(_,i)=>shiftDay(today,i-6)),s=weeklySummary(days,records,week().map(r=>({hours:hours(r)})),profile?.weight??null,profile?.age,dayStatus),d=s.daily[6];
+  $("dashIntake").textContent=d.known?n(d.total,1)+" mg":"미기록";
+  $("dashRatio").textContent=s.limit===null?"몸무게 저장 후 비교":d.known?n(d.total/s.limit*100,1)+"% · "+(d.confirmed?"기록 확인":"미확인 (부분 합계)"):"기록 미확인";
+  $("dashResidual").textContent=n(residual(records,now,5),1)+" mg";$("dashSleep").textContent=s.average===null?"미기록":n(s.average,2)+"시간";
+  let wake=profile?timestamp(today,profile.wake):null;if(wake!==null&&wake<=now)wake=timestamp(shiftDay(today,1),profile.wake);
+  $("dashBed").textContent=profile?fmt(wake-sleepGoal(profile.age)*3600000):"설정 필요";
+  const host=$("dashWeek");host.replaceChildren();const max=Math.max(1,s.limit??0,...s.daily.map(d=>d.total));
+  for(const day of s.daily){const col=el("div");col.className="weekbar";const label=el("span",day.known?n(day.total,0)+(day.confirmed?"":"*"):"—");label.className="weekbarvalue";const track=el("div");track.className="weekbartrack";const bar=el("div");bar.className="weekbarfill"+(s.limit!==null&&day.total>s.limit?" over":"");bar.style.height=(day.known?day.total/max*100:0)+"%";track.append(bar);col.append(label,track,el("span",day.day.slice(5)));host.append(col)}
+  $("dashNote").textContent="단위 mg · * 미확인 부분 기록 · — 미기록 · 확인 "+s.confirmed+"/7일 · 수면 "+s.sleepCount+"/7일"+(s.over===null?"":" · 기록량 기준 권고량 초과 "+s.over+"일");
+  const advice=[];if(s.limit!==null&&d.total>=s.limit)advice.push("오늘 기록량이 최대 권고량에 도달했습니다. 추가 섭취를 피하세요.");if(profile&&s.average!==null&&s.average<sleepGoal(profile.age))advice.push("수면 기회가 일반 권장 하한보다 짧습니다. 수면 확보를 우선하세요.");if(!advice.length)advice.push("늦은 카페인 대신 무카페인 음료나 짧은 휴식 등을 고려하세요.");$("dashAdvice").textContent=advice.join(" ")+" 기록량 미만도 안전을 보장하지 않습니다.";
+ }
+ function renderSimulation(){
+  const fields=["simWeight","simOldMg","simNewMg"],value=id=>$(id).value,minutes=v=>timeOK(v)?Number(v.slice(0,2))*60+Number(v.slice(3)):NaN;
+  const host=$("simRows");host.replaceChildren();$("simGraph").replaceChildren();
+  try{
+   if(fields.some(id=>value(id)===""))throw Error("empty");
+   const cfg={weight:Number(value("simWeight")),age:value("simAge"),oldMg:Number(value("simOldMg")),newMg:Number(value("simNewMg")),oldAt:minutes(value("simOldTime")),newAt:minutes(value("simNewTime")),bedAt:minutes(value("simBedTime"))+1440*Number(value("simBedDay"))};
+   const rs=[3,5,8].map(half=>({half,...compareHypothetical({...cfg,half})}));
+   for(const s of rs){const tr=el("tr");for(const v of [s.half+"시간",n(s.before,2)+" mg",n(s.after,2)+" mg",n(Math.abs(s.change),2)+" mg "+(s.change>0?"감소":s.change<0?"증가":"동일")])tr.append(el("td",v));host.append(tr)}
+   const s=rs[1];$("simResult").textContent="5시간 모델: "+n(s.before,2)+" → "+n(s.after,2)+" mg. "+(s.percent===null?"기존 잔류량 0으로 변화율 미정":n(Math.abs(s.percent),1)+"% "+(s.percent>0?"감소":s.percent<0?"증가":"변화 없음"))+" · 각각 단일 음료의 일일 권고량 대비 "+n(s.oldRatio,1)+"% → "+n(s.newRatio,1)+"% (다른 섭취 미포함).";
+   svgChart("simGraph",rs.map(s=>({x:s.half,y:s.before})),{series:[{color:"#327b9b",points:rs.map(s=>({x:s.half,y:s.after}))}],min:3,max:8,ymax:Math.max(1,...rs.flatMap(s=>[s.before,s.after]))*1.1,xFmt:x=>n(x,1)+"h",yFmt:y=>n(y,1),xLabel:"반감기 가정 (h) · 초록 기존 / 파랑 변경",yLabel:"취침 시 잔류량 (mg)",label:"가상 섭취 변경 전후 비교"});
+  }catch{$("simResult").textContent="입력값을 확인하세요. 섭취 시각은 목표 취침 시각 이전이어야 합니다. 자정 이후 취침은 다음 날을 선택하세요."}resize();
+ }
+ const simIds=["simWeight","simAge","simOldMg","simNewMg","simOldTime","simNewTime","simBedTime","simBedDay"];
+ for(const id of simIds)$(id).addEventListener("input",()=>{$("demoPreset").value="custom";$("demoLabel").textContent="직접 설정한 가상 데이터 · 실제 기록과 분리";renderSimulation()});
+ $("demoPreset").addEventListener("change",()=>{const mode=$("demoPreset").value,sets={late:["60","teen","80","80","21:30","18:30","23:00","0"],reduce:["60","teen","120","60","16:00","16:00","23:00","0"],variation:["60","teen","100","100","16:00","16:00","23:00","0"]};if(sets[mode])simIds.forEach((id,i)=>$(id).value=sets[mode][i]);$("demoLabel").textContent="발표용 가상 사례 · 저장된 개인 기록에 영향을 주지 않습니다.";renderSimulation()});
+ renderSimulation();
+
  function renderPersonal(f,records,now,goalBed,target){
   $("personalHalf").textContent=f.accepted?n(f.h,1)+"시간 (수면 반응 적합값)":"추정 보류 · 기본 5시간 유지";
   $("personalProgress").textContent="유효 기록 "+f.count+" / 최소 14일 · 낮은 노출 "+f.low+" / 최소 5일";
@@ -93,6 +137,7 @@ function mountAnalysis(ctx){
  }
  function updateCaffeine(){
   const now=Date.now(),records=getRecords().filter(r=>timestamp(r.day,r.time)<=now),selected=getSelected(),daily=sum(records.filter(r=>r.day===selected),r=>r.qty*r.mg);
+  renderDashboard(now,records);
   $("selectedTotal").textContent=n(daily)+" mg";$("comparisonDate").textContent=selected+" 섭취 기록";
   if(!profile){$("dailyLimit").textContent="—";$("limitMessage").textContent="몸무게와 연령대를 저장하면 최대 권고량을 비교합니다.";$("limitFill").style.width="0%";$("thresholdBody").hidden=true;return}
   const limit=intakeLimit(profile.weight,profile.age),ratio=daily/limit*100;
@@ -114,7 +159,7 @@ function mountAnalysis(ctx){
   $("sleepBy").textContent="권장 하한 기준 취침 목표: "+fmt(wake-lower*3600000)+". 잠들기까지 걸리는 시간은 별도로 고려하세요.";
   $("planningMedian").textContent=median===null?"추정 불가":n(median,2)+"시간";
   const events=data.filter(r=>r.natural).length;
-  $("planningBasis").textContent=data.length+"일 기록 · 자연 기상 "+events+"건. "+(median===null?"중앙값을 추정할 수 없어 일반 권장 하한을 적용합니다.":"중앙값을 탐색용으로 참고합니다. "+(median!==goal?"권장 하한과 앱의 10시간 계획 상한을 적용했습니다. ":"")+"개인에게 필요한 수면시간을 측정한 값은 아닙니다.")+(data.length<7?" 기록이 적어 불확실성이 큽니다.":" 소표본으로 불확실성이 큽니다.");
+  $("planningBasis").textContent=data.length+"일 기록 · 자연 기상 "+events+"건. KM 중앙값은 탐색적 지표이며 개인별 필요 수면량이 아닙니다. 목표 취침 계산에는 일반 권장 하한만 적용합니다.";
   $("planningHours").textContent=n(goal,2)+"시간";$("planningWake").textContent=fmt(wake);
   $("planningBed").textContent=fmt(goalBed);
   $("planningTiming").textContent=goalBed<now?"목표 시각이 이미 지났습니다. 아래는 해당 시각까지의 기록으로 계산한 과거 추정입니다. 분해를 기다려 더 늦게 자지 마세요.":"목표 시각까지 추가 섭취가 없다고 가정합니다. 실제 수면시간 확보에는 입면 소요 등을 별도로 고려하세요.";
@@ -155,6 +200,7 @@ function mountAnalysis(ctx){
  $("sleepFactors").addEventListener("change",()=>{$("factorOptions").hidden=$("sleepFactors").value!=="yes";resize()});
  let lastSelected=null;
  function updateSleep(){
+  renderRelation();
   const data=week(),goal=profile?sleepGoal(profile.age):null,mean=fn=>data.length?sum(data,fn)/data.length:null,display=(v,unit)=>v===null?"—":n(v,2)+unit;
   $("sleepCoverage").textContent=shiftDay(kstDay(),-6)+" ~ "+kstDay()+" · "+data.length+"/7일 기록 · 미기록은 제외";
   $("avgSleep").textContent=display(mean(hours)," h");$("sleepDebt").textContent=goal!==null&&data.length?display(sum(data,r=>Math.max(0,goal-hours(r)))," h"):"—";
