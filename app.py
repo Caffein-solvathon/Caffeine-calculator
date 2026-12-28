@@ -14,14 +14,14 @@ from caffeine_model import (
 
 st.set_page_config(page_title="카페인 체크", page_icon="☕", layout="centered")
 
-# 음료별 기본값: 질병관리청 안내의 대표값 또는 명시된 예시 값
+# 음료별 기본값: 실제 제품 조사 전 예시 값
 DRINKS = {
-    "에너지음료 (250 mL)": (80.0, "질병관리청 대표값"),
-    "커피음료 (250 mL)": (103.0, "질병관리청 대표값"),
-    "전문점 커피 (400 mL)": (132.0, "질병관리청 대표값"),
+    "에너지음료 (250 mL)": (80.0, "예시 값"),
+    "커피음료 (250 mL)": (103.0, "예시 값"),
+    "전문점 커피 (400 mL)": (132.0, "예시 값"),
     "콜라 (355 mL)": (35.0, "예시 값"),
-    "녹차 (티백 1개)": (22.0, "질병관리청 대표값"),
-    "커피믹스 (12 g)": (56.0, "질병관리청 대표값"),
+    "녹차 (티백 1개)": (22.0, "예시 값"),
+    "커피믹스 (12 g)": (56.0, "예시 값"),
     "직접 입력 / 기타 식품": (0.0, "예시 값: 제품 표시를 입력하세요"),
 }
 
@@ -219,7 +219,6 @@ pages[st.session_state.page]()
 with st.expander("출처 및 안내"):
     st.markdown(
         "- [식약처: 고카페인 함유 문구 한번 더 확인해 보세요](https://www.mfds.go.kr/brd/m_227/view.do?seq=27563)\n"
-        "- [질병관리청: 청소년의 카페인 음료 섭취](https://health.kdca.go.kr/healthinfo/biz/health/gnrlzHealthInfo/gnrlzHealthInfoView.do?cntnts_sn=6615)\n"
         "- [NCBI Bookshelf: Caffeine (반감기·분포용적)](https://www.ncbi.nlm.nih.gov/books/NBK519490/)\n"
         "- [PubChem: Caffeine (분자량)](https://pubchem.ncbi.nlm.nih.gov/compound/2519)"
     )
